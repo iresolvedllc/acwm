@@ -547,7 +547,7 @@ test "shell quote wraps and escapes single quotes" {
 }
 
 test "first target: index form and file/line form" {
-    const path = "/tmp/opencode/acwm-error-nag-index.log";
+    const path = "/tmp/acwm-error-nag-index.log";
     setStorePath(path);
     writeStore(path, "noise line\n[Index] /etc/acwm/config.conf:42\ntrailer\n");
     defer _ = unlink(path);
@@ -558,9 +558,9 @@ test "first target: index form and file/line form" {
     try testing.expectEqualStrings("/etc/acwm/config.conf", std.mem.sliceTo(&out, 0));
     try testing.expectEqual(@as(c_int, 42), line);
 
-    setStorePath("/tmp/opencode/acwm-error-nag-file.log");
-    writeStore("/tmp/opencode/acwm-error-nag-file.log", "  File \"/tmp/x.conf\", line 7\n");
-    defer _ = unlink("/tmp/opencode/acwm-error-nag-file.log");
+    setStorePath("/tmp/acwm-error-nag-file.log");
+    writeStore("/tmp/acwm-error-nag-file.log", "  File \"/tmp/x.conf\", line 7\n");
+    defer _ = unlink("/tmp/acwm-error-nag-file.log");
     line = 0;
     try testing.expect(nagFirstTarget(&out, out.len, &line));
     try testing.expectEqualStrings("/tmp/x.conf", std.mem.sliceTo(&out, 0));
@@ -568,7 +568,7 @@ test "first target: index form and file/line form" {
 }
 
 test "first target: ANSI-colored index line" {
-    const path = "/tmp/opencode/acwm-error-nag-ansi.log";
+    const path = "/tmp/acwm-error-nag-ansi.log";
     setStorePath(path);
     writeStore(path, "\x1b[33m[Index] \x1b[0m/tmp/y.conf:9\n");
     defer _ = unlink(path);
@@ -581,14 +581,14 @@ test "first target: ANSI-colored index line" {
 }
 
 test "first target: missing store returns false" {
-    setStorePath("/tmp/opencode/acwm-error-nag-missing.log");
+    setStorePath("/tmp/acwm-error-nag-missing.log");
     var out: [PATH_MAX]u8 = undefined;
     var line: c_int = 0;
     try testing.expect(!nagFirstTarget(&out, out.len, &line));
 }
 
 test "edit command picks the editor-line syntax by editor name" {
-    const path = "/tmp/opencode/acwm-error-nag-edit.log";
+    const path = "/tmp/acwm-error-nag-edit.log";
     setStorePath(path);
     writeStore(path, "[Index] /etc/acwm/config.conf:42\n");
     defer _ = unlink(path);
@@ -629,7 +629,7 @@ test "edit command picks the editor-line syntax by editor name" {
 }
 
 test "edit command without a line number omits the line argument" {
-    const path = "/tmp/opencode/acwm-error-nag-noline.log";
+    const path = "/tmp/acwm-error-nag-noline.log";
     setStorePath(path);
     writeStore(path, "File \"/etc/acwm/config.conf\", \n");
     defer _ = unlink(path);
@@ -641,14 +641,14 @@ test "edit command without a line number omits the line argument" {
 }
 
 test "edit command returns null when the store has no target" {
-    setStorePath("/tmp/opencode/acwm-error-nag-empty.log");
-    writeStore("/tmp/opencode/acwm-error-nag-empty.log", "just noise\n");
-    defer _ = unlink("/tmp/opencode/acwm-error-nag-empty.log");
+    setStorePath("/tmp/acwm-error-nag-empty.log");
+    writeStore("/tmp/acwm-error-nag-empty.log", "just noise\n");
+    defer _ = unlink("/tmp/acwm-error-nag-empty.log");
     try testing.expect(nagEditCommand() == null);
 }
 
 test "pipe text sends up to three non-empty lines plus a summary" {
-    const path = "/tmp/opencode/acwm-error-nag-pipe.log";
+    const path = "/tmp/acwm-error-nag-pipe.log";
     setStorePath(path);
     writeStore(path, "one\n\ntwo\nthree\nfour\nfive\n");
     defer _ = unlink(path);
@@ -669,7 +669,7 @@ test "pipe text sends up to three non-empty lines plus a summary" {
 }
 
 test "update/init/destroy are safe without an event loop" {
-    setStorePath("/tmp/opencode/acwm-error-nag-noloop.log");
+    setStorePath("/tmp/acwm-error-nag-noloop.log");
     c.server.event_loop = null;
     c.server.display = null;
 

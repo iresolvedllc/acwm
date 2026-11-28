@@ -569,29 +569,29 @@ test "parse_config_line splits, strips and applies" {
 }
 
 test "format detection by extension and content" {
-    writeTemp("/tmp/opencode/acwm-load-detect.toml", "[section]\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-detect.toml");
-    writeTemp("/tmp/opencode/acwm-load-detect.conf", "idle_after=1\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-detect.conf");
-    writeTemp("/tmp/opencode/acwm-load-detect", "\n# comment\n[key]\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-detect");
-    writeTemp("/tmp/opencode/acwm-load-detect2", "key=value\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-detect2");
+    writeTemp("/tmp/acwm-load-detect.toml", "[section]\n");
+    defer _ = unlink("/tmp/acwm-load-detect.toml");
+    writeTemp("/tmp/acwm-load-detect.conf", "idle_after=1\n");
+    defer _ = unlink("/tmp/acwm-load-detect.conf");
+    writeTemp("/tmp/acwm-load-detect", "\n# comment\n[key]\n");
+    defer _ = unlink("/tmp/acwm-load-detect");
+    writeTemp("/tmp/acwm-load-detect2", "key=value\n");
+    defer _ = unlink("/tmp/acwm-load-detect2");
 
-    const f1 = fopen("/tmp/opencode/acwm-load-detect.toml", "r").?;
-    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_TOML)), detectConfigFormat("/tmp/opencode/acwm-load-detect.toml", f1));
+    const f1 = fopen("/tmp/acwm-load-detect.toml", "r").?;
+    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_TOML)), detectConfigFormat("/tmp/acwm-load-detect.toml", f1));
     _ = fclose(f1);
 
-    const f2 = fopen("/tmp/opencode/acwm-load-detect.conf", "r").?;
-    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_CONF)), detectConfigFormat("/tmp/opencode/acwm-load-detect.conf", f2));
+    const f2 = fopen("/tmp/acwm-load-detect.conf", "r").?;
+    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_CONF)), detectConfigFormat("/tmp/acwm-load-detect.conf", f2));
     _ = fclose(f2);
 
-    const f3 = fopen("/tmp/opencode/acwm-load-detect", "r").?;
-    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_TOML)), detectConfigFormat("/tmp/opencode/acwm-load-detect", f3));
+    const f3 = fopen("/tmp/acwm-load-detect", "r").?;
+    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_TOML)), detectConfigFormat("/tmp/acwm-load-detect", f3));
     _ = fclose(f3);
 
-    const f4 = fopen("/tmp/opencode/acwm-load-detect2", "r").?;
-    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_CONF)), detectConfigFormat("/tmp/opencode/acwm-load-detect2", f4));
+    const f4 = fopen("/tmp/acwm-load-detect2", "r").?;
+    try testing.expectEqual(@as(c_uint, @intCast(c.CONFIG_FORMAT_CONF)), detectConfigFormat("/tmp/acwm-load-detect2", f4));
     _ = fclose(f4);
 }
 
@@ -625,30 +625,30 @@ test "parse_config_file records paths, reports failures and restores the index" 
     resetStub();
     c.server.cli_config_path[0] = 0;
 
-    writeTemp("/tmp/opencode/acwm-load-file.conf", "idle_after=5\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-file.conf");
+    writeTemp("/tmp/acwm-load-file.conf", "idle_after=5\n");
+    defer _ = unlink("/tmp/acwm-load-file.conf");
 
-    try testing.expect(parse_config_file(&c.config, "/tmp/opencode/acwm-load-file.conf", false));
+    try testing.expect(parse_config_file(&c.config, "/tmp/acwm-load-file.conf", false));
     try testing.expectEqual(@as(c_int, 1), stub_apply_calls);
     try testing.expectEqualStrings("idle_after", span(&stub_apply_key));
 
     var count: c_int = 0;
     const paths = config_get_file_paths(&count);
     try testing.expectEqual(@as(c_int, 1), count);
-    try testing.expectEqualStrings("/tmp/opencode/acwm-load-file.conf", span(@ptrCast(paths[0])));
-    try testing.expectEqualStrings("/tmp/opencode/acwm-load-file.conf", span(config_file_path_at(0)));
+    try testing.expectEqualStrings("/tmp/acwm-load-file.conf", span(@ptrCast(paths[0])));
+    try testing.expectEqualStrings("/tmp/acwm-load-file.conf", span(config_file_path_at(0)));
     try testing.expectEqual(@as(c_int, -1), config_current_file_index()); // restored
     try testing.expect(config_file_path_at(1) == null);
     try testing.expect(config_file_path_at(-1) == null);
 
     // missing file with must_exist=false: recorded, returns true
-    try testing.expect(parse_config_file(&c.config, "/tmp/opencode/acwm-load-missing.conf", false));
+    try testing.expect(parse_config_file(&c.config, "/tmp/acwm-load-missing.conf", false));
     _ = config_get_file_paths(&count);
     try testing.expectEqual(@as(c_int, 2), count);
 
     // missing file with must_exist=true: recorded, returns false, reports
     resetStub();
-    try testing.expect(!parse_config_file(&c.config, "/tmp/opencode/acwm-load-missing.conf", true));
+    try testing.expect(!parse_config_file(&c.config, "/tmp/acwm-load-missing.conf", true));
     _ = config_get_file_paths(&count);
     try testing.expectEqual(@as(c_int, 3), count);
     try testing.expect(std.mem.startsWith(u8, span(&stub_last_error), "Failed to open config file:"));
@@ -682,10 +682,10 @@ test "default bindings append 12 CHVT entries in common mode" {
 
 test "parse_config runs the pipeline in order" {
     resetStub();
-    writeTemp("/tmp/opencode/acwm-load-main.conf", "idle_after=60\n");
-    defer _ = unlink("/tmp/opencode/acwm-load-main.conf");
+    writeTemp("/tmp/acwm-load-main.conf", "idle_after=60\n");
+    defer _ = unlink("/tmp/acwm-load-main.conf");
 
-    setStr(&c.server.cli_config_path, "/tmp/opencode/acwm-load-main.conf");
+    setStr(&c.server.cli_config_path, "/tmp/acwm-load-main.conf");
 
     try testing.expect(parse_config());
 
@@ -705,7 +705,7 @@ test "parse_config runs the pipeline in order" {
     var count: c_int = 0;
     _ = config_get_file_paths(&count);
     try testing.expectEqual(@as(c_int, 1), count);
-    try testing.expectEqualStrings("/tmp/opencode/acwm-load-main.conf", span(config_file_path_at(0)));
+    try testing.expectEqualStrings("/tmp/acwm-load-main.conf", span(config_file_path_at(0)));
 
     // defaults were appended and the xkb rules pointers are wired
     try testing.expectEqual(@as(i32, 12), c.config.key_bindings_count);

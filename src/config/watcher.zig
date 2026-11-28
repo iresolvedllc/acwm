@@ -436,25 +436,25 @@ test "pathDirname handles relative, root and nested paths" {
 
 test "refreshFileState detects create, modify and delete" {
     var file: WatchedFile = .{};
-    file.path = strdup("/tmp/opencode/acwm-watch-state.conf");
+    file.path = strdup("/tmp/acwm-watch-state.conf");
     defer free(@ptrCast(file.path));
-    _ = unlink("/tmp/opencode/acwm-watch-state.conf");
+    _ = unlink("/tmp/acwm-watch-state.conf");
 
     // first sight: seen=false -> no change reported, exists=false
     try testing.expect(!refreshFileState(&file));
     try testing.expect(!file.exists);
 
-    writeTemp("/tmp/opencode/acwm-watch-state.conf", "a");
-    defer _ = unlink("/tmp/opencode/acwm-watch-state.conf");
+    writeTemp("/tmp/acwm-watch-state.conf", "a");
+    defer _ = unlink("/tmp/acwm-watch-state.conf");
     try testing.expect(refreshFileState(&file)); // appeared
     try testing.expect(file.exists);
 
     try testing.expect(!refreshFileState(&file)); // unchanged
 
-    appendTemp("/tmp/opencode/acwm-watch-state.conf", "b");
+    appendTemp("/tmp/acwm-watch-state.conf", "b");
     try testing.expect(refreshFileState(&file)); // size/mtime change
 
-    _ = unlink("/tmp/opencode/acwm-watch-state.conf");
+    _ = unlink("/tmp/acwm-watch-state.conf");
     try testing.expect(refreshFileState(&file)); // disappeared
     try testing.expect(!file.exists);
 }
@@ -463,15 +463,15 @@ test "trackPath deduplicates and snapshots state" {
     clearWatchedFiles();
     defer clearWatchedFiles();
 
-    writeTemp("/tmp/opencode/acwm-watch-track.conf", "x");
-    defer _ = unlink("/tmp/opencode/acwm-watch-track.conf");
+    writeTemp("/tmp/acwm-watch-track.conf", "x");
+    defer _ = unlink("/tmp/acwm-watch-track.conf");
 
-    trackPath("/tmp/opencode/acwm-watch-track.conf");
+    trackPath("/tmp/acwm-watch-track.conf");
     try testing.expectEqual(@as(c_int, 1), watched_files_count);
     try testing.expect(watched_files.?[0].seen);
     try testing.expect(watched_files.?[0].exists);
 
-    trackPath("/tmp/opencode/acwm-watch-track.conf");
+    trackPath("/tmp/acwm-watch-track.conf");
     try testing.expectEqual(@as(c_int, 1), watched_files_count);
 }
 
@@ -479,9 +479,9 @@ test "watcher init, update, debounce callback and destroy" {
     resetWrapper();
     c.config.auto_reload_config = 1;
 
-    writeTemp("/tmp/opencode/acwm-watch-live.conf", "one");
-    defer _ = unlink("/tmp/opencode/acwm-watch-live.conf");
-    stub_paths[0] = strdup("/tmp/opencode/acwm-watch-live.conf");
+    writeTemp("/tmp/acwm-watch-live.conf", "one");
+    defer _ = unlink("/tmp/acwm-watch-live.conf");
+    stub_paths[0] = strdup("/tmp/acwm-watch-live.conf");
     stub_paths_count = 1;
 
     config_watcher_init(@ptrFromInt(@alignOf(usize)));
@@ -494,7 +494,7 @@ test "watcher init, update, debounce callback and destroy" {
     try testing.expectEqual(@as(c_int, 0), stub_reload_calls);
 
     // change -> reload once, then stable
-    appendTemp("/tmp/opencode/acwm-watch-live.conf", "two");
+    appendTemp("/tmp/acwm-watch-live.conf", "two");
     _ = onWatchTimer(null);
     try testing.expectEqual(@as(c_int, 1), stub_reload_calls);
     _ = onWatchTimer(null);

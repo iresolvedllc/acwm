@@ -158,7 +158,7 @@ fn tmpdirFor(comptime tag: []const u8) ![:0]u8 {
     var tmpl: [64]u8 = undefined;
     const used = std.fmt.bufPrintSentinel(
         &tmpl,
-        "/tmp/opencode/acwm-store-" ++ tag ++ "-{d}-XXXXXX",
+        "/tmp/acwm-store-" ++ tag ++ "-{d}-XXXXXX",
         .{c.getpid()},
         0,
     ) catch unreachable;

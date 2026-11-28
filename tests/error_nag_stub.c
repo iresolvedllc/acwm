@@ -15,7 +15,7 @@
 
 struct AcwmServer server = {0};
 
-char stub_store_path[4096] = "/tmp/opencode/acwm-error-nag-test-nonexistent.log";
+char stub_store_path[4096] = "/tmp/acwm-error-nag-test-nonexistent.log";
 
 const char *config_error_store_path(void) {
 	return stub_store_path;

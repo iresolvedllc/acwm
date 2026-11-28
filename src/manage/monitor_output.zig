@@ -539,7 +539,7 @@ test "monitor rules match name, make, model and serial" {
 
 test "ICC loading validates files and caches the path" {
     resetOutputWorld();
-    const path = "/tmp/opencode/acwm_icc54.icc";
+    const path = "/tmp/acwm_icc54.icc";
     const fd = c.open(path, c.O_WRONLY | c.O_CREAT | c.O_TRUNC, @as(c_uint, 0o644));
     try testing.expect(fd >= 0);
     const payload = "ICC!";
@@ -553,10 +553,10 @@ test "ICC loading validates files and caches the path" {
     try testing.expectEqual(@as(usize, 4), stub_icc_size);
     try testing.expectEqualStrings("ICC!", stub_icc_data[0..4]);
 
-    try testing.expect(monitor_load_icc_transform(@ptrCast("/tmp/opencode/no-such-icc")) == null);
-    try testing.expect(monitor_load_icc_transform(@ptrCast("/tmp/opencode")) == null);
+    try testing.expect(monitor_load_icc_transform(@ptrCast("/tmp/no-such-icc")) == null);
+    try testing.expect(monitor_load_icc_transform(@ptrCast("/tmp")) == null);
 
-    const empty_path = "/tmp/opencode/acwm_icc54_empty.icc";
+    const empty_path = "/tmp/acwm_icc54_empty.icc";
     const efd = c.open(empty_path, c.O_WRONLY | c.O_CREAT | c.O_TRUNC, @as(c_uint, 0o644));
     try testing.expect(efd >= 0);
     _ = c.close(efd);
@@ -575,7 +575,7 @@ test "ICC loading validates files and caches the path" {
     try testing.expectEqual(unref_before + 1, stub_unref_calls);
 
     monitor_set_icc(&m, @ptrCast(path));
-    monitor_set_icc(&m, @ptrCast("/tmp/opencode/no-such-icc"));
+    monitor_set_icc(&m, @ptrCast("/tmp/no-such-icc"));
     try testing.expect(m.icc_transform == null);
     try testing.expectEqual(@as(u8, 0), m.icc_path[0]);
 }
