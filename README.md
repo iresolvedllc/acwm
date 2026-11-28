@@ -128,11 +128,14 @@ zig build        # compositor + all clients
 ```
 
 The Zig build is the only build system; meson has been removed and the nix
-package builds with `zig build`. Four C files remain as shared glue:
-`common/log.c` and `common/util.c` (variadic helpers used by the C
-companion clients), `config/error_store.c` (also used by `acwm-msg`) and
-`bar/tray_vtable.c` (sd-bus vtable macros). Porting the companion clients
-to Zig is the next planned step.
+package builds with `zig build`. The first-party model now lives in native
+Zig (`src/core/types.zig` + `src/core/functions.zig`); the compositor's
+C-translation unit is third-party only (`src/ffi_headers.zig`).
+`acwm-msg`, `common/log.c` and `common/util.c` are now Zig, and
+`error_store.c` is gone. Remaining first-party C: the four C companion
+clients, `bar/tray_vtable.c` (sd-bus vtable macros), `common/sig_ign.c`
+(aarch64 `SIG_IGN` workaround) and the test stubs. Porting the companion
+clients to Zig is the next planned step.
 
 ## License
 

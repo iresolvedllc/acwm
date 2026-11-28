@@ -340,6 +340,16 @@ green.
       Zig owns the compositor logic while protocol/type bindings stay
       authoritative C headers; this preserves parity and avoids maintaining a
       second wlroots binding layer.
+- [x] Header-free first-party model: `src/core/types.zig` (368 native Zig
+      declarations) and `src/core/functions.zig` now own the Server/Client/
+      Monitor/Config/layout/input/animation model. `src/compat.zig` is a
+      temporary `cc` facade until imports migrate; the compositor's
+      translate-c unit (`src/ffi_headers.zig`) is third-party-only and the
+      compositor module no longer adds `-Iinclude`. `acwm-msg`,
+      `common/log.c`, `common/util.c` and `error_store.c` are native
+      (the three C files are deleted); remaining first-party C is the four
+      companion clients, `bar/tray_vtable.c`, `common/sig_ign.c` and the
+      test stubs.
 - [x] Common layer slice 1 → `src/common/util.zig`: ecalloc, wayland-string
       UTF-8-safe copy, nonblocking fd helper, PCRE2 matching (suffixed
       `_8` symbols), list append/swap/safe-reinsert, monotonic millisecond

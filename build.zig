@@ -1,5 +1,6 @@
 const std = @import("std");
 const Io = std.Io;
+const ffi_headers = @import("src/ffi_headers.zig");
 
 const common_cflags = [_][]const u8{
     "-U_FORTIFY_SOURCE",
@@ -199,14 +200,17 @@ pub fn build(b: *std.Build) void {
     const xwayland = b.option(bool, "xwayland", "Enable Xwayland support (auto)") orelse hasPkg(b, "xcb");
     const tray = b.option(bool, "tray", "Enable the SNI system tray / portal (libsystemd)") orelse hasPkg(b, "libsystemd");
 
-    // Shared translate-c module ("cc"): Zig 0.17 removed @cImport, so the
-    // config ports get C types (Config/ConfigVar, the `config` global) from
-    // the translated headers instead.
+    // Third-party FFI translation unit. The first-party model is native Zig
+    // in src/core; only system/distro headers are translated here.
     const c_header_files = b.addWriteFiles();
-    const c_header = c_header_files.add("c_acwm_build.h", if (xwayland)
-        "#define XWAYLAND 1\n#include \"c_acwm.h\"\n"
-    else
-        "#include \"c_acwm.h\"\n");
+    const c_header = c_header_files.add("c_ffi_build.h", b.fmt(
+        "{s}{s}#define WLR_USE_UNSTABLE 1\n{s}\n",
+        .{
+            if (xwayland) "#define XWAYLAND 1\n" else "",
+            if (tray) "#define HAVE_TRAY 1\n#include <systemd/sd-bus.h>\n" else "",
+            ffi_headers.includes,
+        },
+    ));
     const c_unit = b.addTranslateC(.{
         .root_source_file = c_header,
         .target = target,
@@ -214,7 +218,6 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     c_unit.addIncludePath(b.path("."));
-    c_unit.addIncludePath(b.path("include"));
     for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "libinput", "libcjson", "libdrm", "xcb", "xcb-icccm" })) |dir| {
         c_unit.addIncludePath(.{ .cwd_relative = dir });
     }
@@ -223,6 +226,18 @@ pub fn build(b: *std.Build) void {
         for (pkgIncludes(b, &.{"libsystemd"})) |dir| c_unit.addIncludePath(.{ .cwd_relative = dir });
     }
     const c_mod = c_unit.createModule();
+
+    // Legacy facade imported as "cc". It re-exports the native first-party
+    // types from src/core (no more C headers for our own model) and the
+    // third-party C declarations from the translated "ffi" module. As
+    // modules migrate to native imports this facade shrinks.
+    const compat_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .root_source_file = b.path("src/compat.zig"),
+    });
+    compat_mod.addImport("ffi", c_mod);
 
     const server_protos = [_][]const u8{
         "xdg-shell",
@@ -262,7 +277,6 @@ pub fn build(b: *std.Build) void {
     // ------------------------------------------------------------------
     const compositor = cExe(b, target, optimize, "acwm");
     compositor.root_module.addIncludePath(b.path("."));
-    compositor.root_module.addIncludePath(b.path("include"));
     compositor.root_module.addCMacro("VERSION", version_define);
     compositor.root_module.addCMacro("SYSCONFDIR", "\"/etc\"");
     if (xwayland) compositor.root_module.addCMacro("XWAYLAND", "1");
@@ -285,8 +299,6 @@ pub fn build(b: *std.Build) void {
                 continue;
             if (std.mem.eql(u8, p, "src/config/variable_expand.c"))
                 continue;
-            if (std.mem.eql(u8, p, "src/config/error_store.c"))
-                continue;
             if (std.mem.eql(u8, p, "src/config/conflict_check.c"))
                 continue;
             if (std.mem.eql(u8, p, "src/config/error_nag.c"))
@@ -306,7 +318,7 @@ pub fn build(b: *std.Build) void {
             src_files.append(b.allocator, dupe(b, p)) catch {};
         }
     }
-    compositor.root_module.addCSourceFiles(.{ .root = b.path("."), .files = src_files.items, .flags = cflags(b, &.{ "-DACWM_ZIG_BAR_OPTION", "-DACWM_ZIG_SESSION_OPTION", "-DACWM_ZIG_LAYOUT_OPTION", "-DACWM_ZIG_INPUT_OPTION", "-DACWM_ZIG_VISUALS_OPTION", "-DACWM_ZIG_DEVICE_OPTION", "-DACWM_ZIG_ANIMATION_OPTION", "-DACWM_ZIG_SCROLLER_OPTION", "-DACWM_ZIG_MISC_OPTION", "-DACWM_ZIG_JUMLABEL_OPTION", "-DACWM_ZIG_GAPS_OPTION", "-DACWM_ZIG_ARRAY_OPTION", "-DACWM_ZIG_MONITOR_RULE", "-DACWM_ZIG_RULES_OPTION", "-DACWM_ZIG_WINDOW_RULE", "-DACWM_ZIG_DEVICE_RULE", "-DACWM_ZIG_DIRECTIVES_OPTION", "-DACWM_ZIG_BIND_OPTION", "-DACWM_ZIG_OPTION_DEFAULTS", "-DACWM_ZIG_IPC_BUILDERS", "-DACWM_ZIG_IPC_WATCH", "-DACWM_ZIG_IPC_SERVER", "-DACWM_ZIG_LAYOUT_VERTICAL", "-DACWM_ZIG_LAYOUT_DWINDLE", "-DACWM_ZIG_LAYOUT_HORIZONTAL", "-DACWM_ZIG_LAYOUT_SCROLL", "-DACWM_ZIG_ARRANGE_HUB", "-DACWM_ZIG_ARRANGE_RESIZE", "-DACWM_ZIG_TOML_PARSE", "-DACWM_ZIG_TEXT_NODE", "-DACWM_ZIG_BIND_TAGVIEW", "-DACWM_ZIG_BIND_FOCUS", "-DACWM_ZIG_BIND_LAYOUT", "-DACWM_ZIG_BIND_MOVE", "-DACWM_ZIG_BIND_VIEW", "-DACWM_ZIG_BIND_TAIL", "-DACWM_ZIG_BIND_OVERVIEW", "-DACWM_ZIG_UTIL", "-DACWM_ZIG_SCENE_NODE", "-DACWM_ZIG_DIM_NODE", "-DACWM_ZIG_ANIMATION_COMMON", "-DACWM_ZIG_ANIMATION_TAG", "-DACWM_ZIG_TAB", "-DACWM_ZIG_IDLE", "-DACWM_ZIG_MISC", "-DACWM_ZIG_ANIMATION_LAYER", "-DACWM_ZIG_LAYER", "-DACWM_ZIG_MONITOR_QUERY", "-DACWM_ZIG_MONITOR_OUTPUT", "-DACWM_ZIG_MONITOR_LIFECYCLE", "-DACWM_ZIG_MONITOR_OPS", "-DACWM_ZIG_MONITOR_NEW", "-DACWM_ZIG_CLIENT_BASIC", "-DACWM_ZIG_CLIENT_STATE", "-DACWM_ZIG_CLIENT_LOOKUP", "-DACWM_ZIG_CLIENT_RULES", "-DACWM_ZIG_CLIENT_INIT", "-DACWM_ZIG_CLIENT_LIFECYCLE", "-DACWM_ZIG_CLIENT_VIEW", "-DACWM_ZIG_CLIENT_TRANSITION", "-DACWM_ZIG_CLIENT_GROUP", "-DACWM_ZIG_CLIENT_XWAYLAND", "-DACWM_ZIG_INPUT_DEVICE", "-DACWM_ZIG_INPUT_TOUCH", "-DACWM_ZIG_INPUT_TABLET", "-DACWM_ZIG_INPUT_TRACKPAD", "-DACWM_ZIG_INPUT_KEYBOARD", "-DACWM_ZIG_POINTER_CONSTRAINTS", "-DACWM_ZIG_POINTER_INPUT", "-DACWM_ZIG_EXT_SMALL", "-DACWM_ZIG_EXT_WORKSPACE_HDR", "-DACWM_ZIG_EXT_XDG_OUTPUT", "-DACWM_ZIG_EXT_TEXT_INPUT", "-DACWM_ZIG_BAR", "-DACWM_ZIG_TRAY", "-DACWM_ZIG_OVERVIEW", "-DACWM_ZIG_SWITCHER", "-DACWM_ZIG_MAIN", "-DACWM_ZIG_MAIN_SETUP", "-DACWM_ZIG_XWAYLAND_PRIMARY", "-DACWM_ZIG_LAYOUT_OVERVIEW", "-DACWM_ZIG_ANIM_CLIENT_A", "-DACWM_ZIG_ANIM_CLIENT_B", "-DACWM_ZIG_ANIM_CLIENT_C", "-DACWM_ZIG_ANIM_CLIENT_D", "-DACWM_ZIG_ANIM_CLIENT_E", "-DACWM_ZIG_CONFIG_PRESET", "-DACWM_ZIG_SERVER" }) });
+    compositor.root_module.addCSourceFiles(.{ .root = b.path("."), .files = src_files.items, .flags = cflags(b, &.{"-DACWM_ZIG_TRAY"}) });
 
     // Zig twin of value_parse.c: exports the same C symbols, so the rest of
     // the C tree calls it unchanged.
@@ -319,6 +331,17 @@ pub fn build(b: *std.Build) void {
     const vp_obj = b.addObject(.{ .name = "acwm-value-parse", .root_module = vp_mod });
     compositor.root_module.addObject(vp_obj);
 
+    // Native log port (common/log.c is excluded from the C source list).
+    const log_mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .root_source_file = b.path("src/common/log.zig"),
+    });
+    log_mod.addImport("cc", compat_mod);
+    const log_obj = b.addObject(.{ .name = "acwm-log", .root_module = log_mod });
+    compositor.root_module.addObject(log_obj);
+
     // Zig twin of variable_expand.c: reads/writes the C `config` global via
     // the translated headers ("cc").
     const ve_mod = b.createModule(.{
@@ -327,7 +350,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/variable_expand.zig"),
     });
-    ve_mod.addImport("cc", c_mod);
+    ve_mod.addImport("cc", compat_mod);
     const ve_obj = b.addObject(.{ .name = "acwm-variable-expand", .root_module = ve_mod });
     compositor.root_module.addObject(ve_obj);
 
@@ -342,7 +365,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_bar.zig"),
     });
-    ob_mod.addImport("cc", c_mod);
+    ob_mod.addImport("cc", compat_mod);
     const ob_obj = b.addObject(.{ .name = "acwm-option-bar", .root_module = ob_mod });
     compositor.root_module.addObject(ob_obj);
 
@@ -354,7 +377,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/error_store.zig"),
     });
-    es_mod.addImport("cc", c_mod);
+    es_mod.addImport("cc", compat_mod);
     const es_obj = b.addObject(.{ .name = "acwm-error-store", .root_module = es_mod });
     compositor.root_module.addObject(es_obj);
 
@@ -367,7 +390,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/conflict_check.zig"),
     });
-    cc_mod.addImport("cc", c_mod);
+    cc_mod.addImport("cc", compat_mod);
     const cc_obj = b.addObject(.{ .name = "acwm-conflict-check", .root_module = cc_mod });
     compositor.root_module.addObject(cc_obj);
 
@@ -379,7 +402,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_session.zig"),
     });
-    os_mod.addImport("cc", c_mod);
+    os_mod.addImport("cc", compat_mod);
     const os_obj = b.addObject(.{ .name = "acwm-option-session", .root_module = os_mod });
     compositor.root_module.addObject(os_obj);
 
@@ -390,7 +413,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_layout.zig"),
     });
-    ol_mod.addImport("cc", c_mod);
+    ol_mod.addImport("cc", compat_mod);
     const ol_obj = b.addObject(.{ .name = "acwm-option-layout", .root_module = ol_mod });
     compositor.root_module.addObject(ol_obj);
 
@@ -401,7 +424,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_input.zig"),
     });
-    oi_mod.addImport("cc", c_mod);
+    oi_mod.addImport("cc", compat_mod);
     const oi_obj = b.addObject(.{ .name = "acwm-option-input", .root_module = oi_mod });
     compositor.root_module.addObject(oi_obj);
 
@@ -412,7 +435,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_visuals.zig"),
     });
-    ovr_mod.addImport("cc", c_mod);
+    ovr_mod.addImport("cc", compat_mod);
     const ov_obj = b.addObject(.{ .name = "acwm-option-visuals", .root_module = ovr_mod });
     compositor.root_module.addObject(ov_obj);
 
@@ -423,7 +446,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_device.zig"),
     });
-    od_mod.addImport("cc", c_mod);
+    od_mod.addImport("cc", compat_mod);
     const od_obj = b.addObject(.{ .name = "acwm-option-device", .root_module = od_mod });
     compositor.root_module.addObject(od_obj);
 
@@ -434,7 +457,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_animation.zig"),
     });
-    oa_mod.addImport("cc", c_mod);
+    oa_mod.addImport("cc", compat_mod);
     const oa_obj = b.addObject(.{ .name = "acwm-option-animation", .root_module = oa_mod });
     compositor.root_module.addObject(oa_obj);
 
@@ -445,7 +468,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_scroller.zig"),
     });
-    osc_mod.addImport("cc", c_mod);
+    osc_mod.addImport("cc", compat_mod);
     const osc_obj = b.addObject(.{ .name = "acwm-option-scroller", .root_module = osc_mod });
     compositor.root_module.addObject(osc_obj);
 
@@ -456,7 +479,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_misc.zig"),
     });
-    om_mod.addImport("cc", c_mod);
+    om_mod.addImport("cc", compat_mod);
     const om_obj = b.addObject(.{ .name = "acwm-option-misc", .root_module = om_mod });
     compositor.root_module.addObject(om_obj);
 
@@ -467,7 +490,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_jumplabel.zig"),
     });
-    oj_mod.addImport("cc", c_mod);
+    oj_mod.addImport("cc", compat_mod);
     const oj_obj = b.addObject(.{ .name = "acwm-option-jumplabel", .root_module = oj_mod });
     compositor.root_module.addObject(oj_obj);
 
@@ -478,7 +501,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_gaps.zig"),
     });
-    og_mod.addImport("cc", c_mod);
+    og_mod.addImport("cc", compat_mod);
     const og_obj = b.addObject(.{ .name = "acwm-option-gaps", .root_module = og_mod });
     compositor.root_module.addObject(og_obj);
 
@@ -491,7 +514,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_array.zig"),
     });
-    oarr_mod.addImport("cc", c_mod);
+    oarr_mod.addImport("cc", compat_mod);
     const oarr_obj = b.addObject(.{ .name = "acwm-option-array", .root_module = oarr_mod });
     compositor.root_module.addObject(oarr_obj);
 
@@ -502,7 +525,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_monitor_rule.zig"),
     });
-    omr_mod.addImport("cc", c_mod);
+    omr_mod.addImport("cc", compat_mod);
     const omr_obj = b.addObject(.{ .name = "acwm-monitor-rule", .root_module = omr_mod });
     compositor.root_module.addObject(omr_obj);
 
@@ -513,7 +536,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_rules.zig"),
     });
-    oru_mod.addImport("cc", c_mod);
+    oru_mod.addImport("cc", compat_mod);
     const oru_obj = b.addObject(.{ .name = "acwm-rules", .root_module = oru_mod });
     compositor.root_module.addObject(oru_obj);
 
@@ -524,7 +547,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_window_rule.zig"),
     });
-    owr_mod.addImport("cc", c_mod);
+    owr_mod.addImport("cc", compat_mod);
     const owr_obj = b.addObject(.{ .name = "acwm-window-rule", .root_module = owr_mod });
     compositor.root_module.addObject(owr_obj);
 
@@ -535,7 +558,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_device_rule.zig"),
     });
-    odr_mod.addImport("cc", c_mod);
+    odr_mod.addImport("cc", compat_mod);
     const odr_obj = b.addObject(.{ .name = "acwm-device-rule", .root_module = odr_mod });
     compositor.root_module.addObject(odr_obj);
 
@@ -549,7 +572,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_defaults.zig"),
     });
-    odf_mod.addImport("cc", c_mod);
+    odf_mod.addImport("cc", compat_mod);
     const odf_obj = b.addObject(.{ .name = "acwm-option-defaults", .root_module = odf_mod });
     compositor.root_module.addObject(odf_obj);
 
@@ -561,7 +584,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/error_nag.zig"),
     });
-    en_mod.addImport("cc", c_mod);
+    en_mod.addImport("cc", compat_mod);
     const en_obj = b.addObject(.{ .name = "acwm-error-nag", .root_module = en_mod });
     compositor.root_module.addObject(en_obj);
 
@@ -573,7 +596,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/binding_parse.zig"),
     });
-    bp_mod.addImport("cc", c_mod);
+    bp_mod.addImport("cc", compat_mod);
     const bp_obj = b.addObject(.{ .name = "acwm-binding-parse", .root_module = bp_mod });
     compositor.root_module.addObject(bp_obj);
 
@@ -585,7 +608,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/load.zig"),
     });
-    ld_mod.addImport("cc", c_mod);
+    ld_mod.addImport("cc", compat_mod);
     const ld_obj = b.addObject(.{ .name = "acwm-load", .root_module = ld_mod });
     compositor.root_module.addObject(ld_obj);
 
@@ -596,7 +619,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/cleanup.zig"),
     });
-    cl_mod.addImport("cc", c_mod);
+    cl_mod.addImport("cc", compat_mod);
     const cl_obj = b.addObject(.{ .name = "acwm-cleanup", .root_module = cl_mod });
     compositor.root_module.addObject(cl_obj);
 
@@ -607,7 +630,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/reapply.zig"),
     });
-    ra_mod.addImport("cc", c_mod);
+    ra_mod.addImport("cc", compat_mod);
     const ra_obj = b.addObject(.{ .name = "acwm-reapply", .root_module = ra_mod });
     compositor.root_module.addObject(ra_obj);
 
@@ -618,7 +641,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/watcher.zig"),
     });
-    wt_mod.addImport("cc", c_mod);
+    wt_mod.addImport("cc", compat_mod);
     const wt_obj = b.addObject(.{ .name = "acwm-watcher", .root_module = wt_mod });
     compositor.root_module.addObject(wt_obj);
 
@@ -630,7 +653,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/ipc/ipc_builders.zig"),
     });
-    ib_mod.addImport("cc", c_mod);
+    ib_mod.addImport("cc", compat_mod);
     const ib_obj = b.addObject(.{ .name = "acwm-ipc-builders", .root_module = ib_mod });
     compositor.root_module.addObject(ib_obj);
 
@@ -641,7 +664,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/ipc/ipc_watch.zig"),
     });
-    iw_mod.addImport("cc", c_mod);
+    iw_mod.addImport("cc", compat_mod);
     const iw_obj = b.addObject(.{ .name = "acwm-ipc-watch", .root_module = iw_mod });
     compositor.root_module.addObject(iw_obj);
 
@@ -655,7 +678,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/ipc/ipc_server.zig"),
     });
-    is_mod.addImport("cc", c_mod);
+    is_mod.addImport("cc", compat_mod);
     is_mod.addImport("build_options", ipc_ver.createModule());
     const is_obj = b.addObject(.{ .name = "acwm-ipc-server", .root_module = is_mod });
     compositor.root_module.addObject(is_obj);
@@ -667,7 +690,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/vertical.zig"),
     });
-    lv_mod.addImport("cc", c_mod);
+    lv_mod.addImport("cc", compat_mod);
     const lv_obj = b.addObject(.{ .name = "acwm-layout-vertical", .root_module = lv_mod });
     compositor.root_module.addObject(lv_obj);
 
@@ -678,7 +701,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/dwindle.zig"),
     });
-    dw_mod.addImport("cc", c_mod);
+    dw_mod.addImport("cc", compat_mod);
     const dw_obj = b.addObject(.{ .name = "acwm-layout-dwindle", .root_module = dw_mod });
     compositor.root_module.addObject(dw_obj);
 
@@ -689,7 +712,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/horizontal.zig"),
     });
-    lh_mod.addImport("cc", c_mod);
+    lh_mod.addImport("cc", compat_mod);
     const lh_obj = b.addObject(.{ .name = "acwm-layout-horizontal", .root_module = lh_mod });
     compositor.root_module.addObject(lh_obj);
 
@@ -700,7 +723,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/scroll.zig"),
     });
-    ls_mod.addImport("cc", c_mod);
+    ls_mod.addImport("cc", compat_mod);
     const ls_obj = b.addObject(.{ .name = "acwm-layout-scroll", .root_module = ls_mod });
     compositor.root_module.addObject(ls_obj);
 
@@ -712,7 +735,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/arrange.zig"),
     });
-    ah_mod.addImport("cc", c_mod);
+    ah_mod.addImport("cc", compat_mod);
     const ah_obj = b.addObject(.{ .name = "acwm-arrange-hub", .root_module = ah_mod });
     compositor.root_module.addObject(ah_obj);
 
@@ -723,7 +746,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/layout/arrange_resize.zig"),
     });
-    ar_mod.addImport("cc", c_mod);
+    ar_mod.addImport("cc", compat_mod);
     const ar_obj = b.addObject(.{ .name = "acwm-arrange-resize", .root_module = ar_mod });
     compositor.root_module.addObject(ar_obj);
 
@@ -735,7 +758,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/toml_parse.zig"),
     });
-    tp_mod.addImport("cc", c_mod);
+    tp_mod.addImport("cc", compat_mod);
     const tp_obj = b.addObject(.{ .name = "acwm-toml-parse", .root_module = tp_mod });
     compositor.root_module.addObject(tp_obj);
 
@@ -746,7 +769,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/draw/text-node.zig"),
     });
-    tn_mod.addImport("cc", c_mod);
+    tn_mod.addImport("cc", compat_mod);
     const tn_obj = b.addObject(.{ .name = "acwm-text-node", .root_module = tn_mod });
     compositor.root_module.addObject(tn_obj);
 
@@ -757,7 +780,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_tagview.zig"),
     });
-    bt_mod.addImport("cc", c_mod);
+    bt_mod.addImport("cc", compat_mod);
     const bt_obj = b.addObject(.{ .name = "acwm-bind-tagview", .root_module = bt_mod });
     compositor.root_module.addObject(bt_obj);
 
@@ -768,7 +791,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_focus.zig"),
     });
-    bf_mod.addImport("cc", c_mod);
+    bf_mod.addImport("cc", compat_mod);
     const bf_obj = b.addObject(.{ .name = "acwm-bind-focus", .root_module = bf_mod });
     compositor.root_module.addObject(bf_obj);
 
@@ -779,7 +802,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_layout.zig"),
     });
-    bl_mod.addImport("cc", c_mod);
+    bl_mod.addImport("cc", compat_mod);
     const bl_obj = b.addObject(.{ .name = "acwm-bind-layout", .root_module = bl_mod });
     compositor.root_module.addObject(bl_obj);
 
@@ -790,7 +813,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_move.zig"),
     });
-    bm_mod.addImport("cc", c_mod);
+    bm_mod.addImport("cc", compat_mod);
     const bm_obj = b.addObject(.{ .name = "acwm-bind-move", .root_module = bm_mod });
     compositor.root_module.addObject(bm_obj);
 
@@ -801,7 +824,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_view.zig"),
     });
-    bv_mod.addImport("cc", c_mod);
+    bv_mod.addImport("cc", compat_mod);
     const bv_obj = b.addObject(.{ .name = "acwm-bind-view", .root_module = bv_mod });
     compositor.root_module.addObject(bv_obj);
 
@@ -813,7 +836,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_tail.zig"),
     });
-    bt2_mod.addImport("cc", c_mod);
+    bt2_mod.addImport("cc", compat_mod);
     const bt2_obj = b.addObject(.{ .name = "acwm-bind-tail", .root_module = bt2_mod });
     compositor.root_module.addObject(bt2_obj);
 
@@ -825,7 +848,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/dispatch/bind_overview.zig"),
     });
-    bo_mod.addImport("cc", c_mod);
+    bo_mod.addImport("cc", compat_mod);
     const bo_obj = b.addObject(.{ .name = "acwm-bind-overview", .root_module = bo_mod });
     compositor.root_module.addObject(bo_obj);
 
@@ -836,7 +859,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/common/util.zig"),
     });
-    cu_mod.addImport("cc", c_mod);
+    cu_mod.addImport("cc", compat_mod);
     const cu_obj = b.addObject(.{ .name = "acwm-common-util", .root_module = cu_mod });
     compositor.root_module.addObject(cu_obj);
 
@@ -847,7 +870,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/common/scene_node.zig"),
     });
-    cs_mod.addImport("cc", c_mod);
+    cs_mod.addImport("cc", compat_mod);
     const cs_obj = b.addObject(.{ .name = "acwm-scene-node", .root_module = cs_mod });
     compositor.root_module.addObject(cs_obj);
 
@@ -858,7 +881,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/draw/dim-node.zig"),
     });
-    dn_mod.addImport("cc", c_mod);
+    dn_mod.addImport("cc", compat_mod);
     const dn_obj = b.addObject(.{ .name = "acwm-dim-node", .root_module = dn_mod });
     compositor.root_module.addObject(dn_obj);
 
@@ -869,7 +892,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/animation/common.zig"),
     });
-    ac_mod.addImport("cc", c_mod);
+    ac_mod.addImport("cc", compat_mod);
     const ac_obj = b.addObject(.{ .name = "acwm-animation-common", .root_module = ac_mod });
     compositor.root_module.addObject(ac_obj);
 
@@ -880,7 +903,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/animation/tag.zig"),
     });
-    at_mod.addImport("cc", c_mod);
+    at_mod.addImport("cc", compat_mod);
     const at_obj = b.addObject(.{ .name = "acwm-animation-tag", .root_module = at_mod });
     compositor.root_module.addObject(at_obj);
 
@@ -891,7 +914,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/tab.zig"),
     });
-    tb_mod.addImport("cc", c_mod);
+    tb_mod.addImport("cc", compat_mod);
     const tb_obj = b.addObject(.{ .name = "acwm-manage-tab", .root_module = tb_mod });
     compositor.root_module.addObject(tb_obj);
 
@@ -902,7 +925,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/idle.zig"),
     });
-    id_mod.addImport("cc", c_mod);
+    id_mod.addImport("cc", compat_mod);
     const id_obj = b.addObject(.{ .name = "acwm-manage-idle", .root_module = id_mod });
     compositor.root_module.addObject(id_obj);
 
@@ -913,7 +936,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/misc.zig"),
     });
-    mi_mod.addImport("cc", c_mod);
+    mi_mod.addImport("cc", compat_mod);
     const mi_obj = b.addObject(.{ .name = "acwm-manage-misc", .root_module = mi_mod });
     compositor.root_module.addObject(mi_obj);
 
@@ -924,7 +947,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/animation/layer.zig"),
     });
-    al_mod.addImport("cc", c_mod);
+    al_mod.addImport("cc", compat_mod);
     const al_obj = b.addObject(.{ .name = "acwm-animation-layer", .root_module = al_mod });
     compositor.root_module.addObject(al_obj);
 
@@ -935,7 +958,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/layer.zig"),
     });
-    ly_mod.addImport("cc", c_mod);
+    ly_mod.addImport("cc", compat_mod);
     const ly_obj = b.addObject(.{ .name = "acwm-manage-layer", .root_module = ly_mod });
     compositor.root_module.addObject(ly_obj);
 
@@ -946,7 +969,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/monitor_query.zig"),
     });
-    mq_mod.addImport("cc", c_mod);
+    mq_mod.addImport("cc", compat_mod);
     const mq_obj = b.addObject(.{ .name = "acwm-monitor-query", .root_module = mq_mod });
     compositor.root_module.addObject(mq_obj);
 
@@ -957,7 +980,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/monitor_output.zig"),
     });
-    mo_mod.addImport("cc", c_mod);
+    mo_mod.addImport("cc", compat_mod);
     const mo_obj = b.addObject(.{ .name = "acwm-monitor-output", .root_module = mo_mod });
     compositor.root_module.addObject(mo_obj);
 
@@ -968,7 +991,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/monitor_lifecycle.zig"),
     });
-    ml_mod.addImport("cc", c_mod);
+    ml_mod.addImport("cc", compat_mod);
     const ml_obj = b.addObject(.{ .name = "acwm-monitor-lifecycle", .root_module = ml_mod });
     compositor.root_module.addObject(ml_obj);
 
@@ -981,7 +1004,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/monitor_ops.zig"),
     });
-    mops_mod.addImport("cc", c_mod);
+    mops_mod.addImport("cc", compat_mod);
     mops_mod.addImport("build_options", xw_opts.createModule());
     const mops_obj = b.addObject(.{ .name = "acwm-monitor-ops", .root_module = mops_mod });
     compositor.root_module.addObject(mops_obj);
@@ -993,7 +1016,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/monitor_new.zig"),
     });
-    mn_mod.addImport("cc", c_mod);
+    mn_mod.addImport("cc", compat_mod);
     const mn_obj = b.addObject(.{ .name = "acwm-monitor-new", .root_module = mn_mod });
     compositor.root_module.addObject(mn_obj);
 
@@ -1006,7 +1029,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_basic.zig"),
     });
-    cb_mod.addImport("cc", c_mod);
+    cb_mod.addImport("cc", compat_mod);
     cb_mod.addImport("build_options", cb_opts.createModule());
     const cb_obj = b.addObject(.{ .name = "acwm-client-basic", .root_module = cb_mod });
     compositor.root_module.addObject(cb_obj);
@@ -1020,7 +1043,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_state.zig"),
     });
-    cst_mod.addImport("cc", c_mod);
+    cst_mod.addImport("cc", compat_mod);
     cst_mod.addImport("build_options", cst_opts.createModule());
     const cst_obj = b.addObject(.{ .name = "acwm-client-state", .root_module = cst_mod });
     compositor.root_module.addObject(cst_obj);
@@ -1032,7 +1055,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_lookup.zig"),
     });
-    clk_mod.addImport("cc", c_mod);
+    clk_mod.addImport("cc", compat_mod);
     const clk_obj = b.addObject(.{ .name = "acwm-client-lookup", .root_module = clk_mod });
     compositor.root_module.addObject(clk_obj);
 
@@ -1043,7 +1066,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_rules.zig"),
     });
-    cru_mod.addImport("cc", c_mod);
+    cru_mod.addImport("cc", compat_mod);
     const cru_obj = b.addObject(.{ .name = "acwm-client-rules", .root_module = cru_mod });
     compositor.root_module.addObject(cru_obj);
 
@@ -1056,7 +1079,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_init.zig"),
     });
-    cin_mod.addImport("cc", c_mod);
+    cin_mod.addImport("cc", compat_mod);
     cin_mod.addImport("build_options", cin_opts.createModule());
     const cin_obj = b.addObject(.{ .name = "acwm-client-init", .root_module = cin_mod });
     compositor.root_module.addObject(cin_obj);
@@ -1070,7 +1093,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_lifecycle.zig"),
     });
-    cli_mod.addImport("cc", c_mod);
+    cli_mod.addImport("cc", compat_mod);
     cli_mod.addImport("build_options", cli_opts.createModule());
     const cli_obj = b.addObject(.{ .name = "acwm-client-lifecycle", .root_module = cli_mod });
     compositor.root_module.addObject(cli_obj);
@@ -1082,7 +1105,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_view.zig"),
     });
-    cvw_mod.addImport("cc", c_mod);
+    cvw_mod.addImport("cc", compat_mod);
     const cvw_obj = b.addObject(.{ .name = "acwm-client-view", .root_module = cvw_mod });
     compositor.root_module.addObject(cvw_obj);
 
@@ -1093,7 +1116,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_transition.zig"),
     });
-    ctr_mod.addImport("cc", c_mod);
+    ctr_mod.addImport("cc", compat_mod);
     const ctr_obj = b.addObject(.{ .name = "acwm-client-transition", .root_module = ctr_mod });
     compositor.root_module.addObject(ctr_obj);
 
@@ -1104,7 +1127,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/manage/client_group.zig"),
     });
-    cgr_mod.addImport("cc", c_mod);
+    cgr_mod.addImport("cc", compat_mod);
     const cgr_obj = b.addObject(.{ .name = "acwm-client-group", .root_module = cgr_mod });
     compositor.root_module.addObject(cgr_obj);
 
@@ -1119,7 +1142,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_xwayland.zig"),
         });
-        cxw_mod.addImport("cc", c_mod);
+        cxw_mod.addImport("cc", compat_mod);
         cxw_mod.addImport("build_options", cxw_opts.createModule());
         const cxw_obj = b.addObject(.{ .name = "acwm-client-xwayland", .root_module = cxw_mod });
         compositor.root_module.addObject(cxw_obj);
@@ -1133,7 +1156,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/main_entry.zig"),
         });
-        entry_mod.addImport("cc", c_mod);
+        entry_mod.addImport("cc", compat_mod);
         const entry_obj = b.addObject(.{ .name = "acwm-main-entry", .root_module = entry_mod });
         compositor.root_module.addObject(entry_obj);
     }
@@ -1146,7 +1169,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/parse_option.zig"),
         });
-        popt_mod.addImport("cc", c_mod);
+        popt_mod.addImport("cc", compat_mod);
         const popt_obj = b.addObject(.{ .name = "acwm-parse-option", .root_module = popt_mod });
         compositor.root_module.addObject(popt_obj);
     }
@@ -1159,7 +1182,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_actions.zig"),
         });
-        bca_mod.addImport("cc", c_mod);
+        bca_mod.addImport("cc", compat_mod);
         const bca_obj = b.addObject(.{ .name = "acwm-bind-actions", .root_module = bca_mod });
         compositor.root_module.addObject(bca_obj);
     }
@@ -1172,7 +1195,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ipc/ipc_helpers.zig"),
         });
-        ipch_mod.addImport("cc", c_mod);
+        ipch_mod.addImport("cc", compat_mod);
         const ipch_obj = b.addObject(.{ .name = "acwm-ipc-helpers", .root_module = ipch_mod });
         compositor.root_module.addObject(ipch_obj);
     }
@@ -1185,7 +1208,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/snapshot.zig"),
         });
-        snap_mod.addImport("cc", c_mod);
+        snap_mod.addImport("cc", compat_mod);
         const snap_obj = b.addObject(.{ .name = "acwm-animation-snapshot", .root_module = snap_mod });
         compositor.root_module.addObject(snap_obj);
     }
@@ -1198,7 +1221,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/preset.zig"),
         });
-        preset_mod.addImport("cc", c_mod);
+        preset_mod.addImport("cc", compat_mod);
         const preset_obj = b.addObject(.{ .name = "acwm-config-preset", .root_module = preset_mod });
         compositor.root_module.addObject(preset_obj);
     }
@@ -1213,7 +1236,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/common/server.zig"),
         });
-        srv_mod.addImport("cc", c_mod);
+        srv_mod.addImport("cc", compat_mod);
         srv_mod.addImport("build_options", srv_opts.createModule());
         const srv_obj = b.addObject(.{ .name = "acwm-server-data", .root_module = srv_mod });
         compositor.root_module.addObject(srv_obj);
@@ -1229,7 +1252,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/client.zig"),
         });
-        aca_mod.addImport("cc", c_mod);
+        aca_mod.addImport("cc", compat_mod);
         aca_mod.addImport("build_options", aca_opts.createModule());
         const aca_obj = b.addObject(.{ .name = "acwm-animation-client", .root_module = aca_mod });
         compositor.root_module.addObject(aca_obj);
@@ -1243,7 +1266,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/overview.zig"),
         });
-        ovl_mod.addImport("cc", c_mod);
+        ovl_mod.addImport("cc", compat_mod);
         const ovl_obj = b.addObject(.{ .name = "acwm-layout-overview", .root_module = ovl_mod });
         compositor.root_module.addObject(ovl_obj);
     }
@@ -1256,7 +1279,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/xwayland_primary.zig"),
         });
-        xwp_mod.addImport("cc", c_mod);
+        xwp_mod.addImport("cc", compat_mod);
         const xwp_obj = b.addObject(.{ .name = "acwm-xwayland-primary", .root_module = xwp_mod });
         compositor.root_module.addObject(xwp_obj);
     }
@@ -1271,7 +1294,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/main_setup.zig"),
         });
-        msu_mod.addImport("cc", c_mod);
+        msu_mod.addImport("cc", compat_mod);
         msu_mod.addImport("build_options", msu_opts.createModule());
         const msu_obj = b.addObject(.{ .name = "acwm-main-setup", .root_module = msu_mod });
         compositor.root_module.addObject(msu_obj);
@@ -1288,7 +1311,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/main_runtime.zig"),
         });
-        mrt_mod.addImport("cc", c_mod);
+        mrt_mod.addImport("cc", compat_mod);
         mrt_mod.addImport("build_options", mrt_opts.createModule());
         const mrt_obj = b.addObject(.{ .name = "acwm-main-runtime", .root_module = mrt_mod });
         compositor.root_module.addObject(mrt_obj);
@@ -1304,7 +1327,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/switcher/switcher.zig"),
         });
-        sw_mod.addImport("cc", c_mod);
+        sw_mod.addImport("cc", compat_mod);
         sw_mod.addImport("build_options", sw_opts.createModule());
         const sw_obj = b.addObject(.{ .name = "acwm-switcher", .root_module = sw_mod });
         compositor.root_module.addObject(sw_obj);
@@ -1320,7 +1343,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/overview/overview.zig"),
         });
-        ovm_mod.addImport("cc", c_mod);
+        ovm_mod.addImport("cc", compat_mod);
         ovm_mod.addImport("build_options", ov_opts.createModule());
         const ovm_obj = b.addObject(.{ .name = "acwm-overview", .root_module = ovm_mod });
         compositor.root_module.addObject(ovm_obj);
@@ -1336,7 +1359,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/bar/tray.zig"),
         });
-        tray_mod.addImport("cc", c_mod);
+        tray_mod.addImport("cc", compat_mod);
         tray_mod.addImport("build_options", tray_opts.createModule());
         const tray_obj = b.addObject(.{ .name = "acwm-tray", .root_module = tray_mod });
         compositor.root_module.addObject(tray_obj);
@@ -1347,7 +1370,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/bar/tray_stub.zig"),
         });
-        tray_stub_mod.addImport("cc", c_mod);
+        tray_stub_mod.addImport("cc", compat_mod);
         const tray_stub_obj = b.addObject(.{ .name = "acwm-tray-stub", .root_module = tray_stub_mod });
         compositor.root_module.addObject(tray_stub_obj);
     }
@@ -1360,7 +1383,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/bar/bar.zig"),
         });
-        bar_mod.addImport("cc", c_mod);
+        bar_mod.addImport("cc", compat_mod);
         const bar_obj = b.addObject(.{ .name = "acwm-bar", .root_module = bar_mod });
         compositor.root_module.addObject(bar_obj);
     }
@@ -1373,7 +1396,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/text_input.zig"),
         });
-        ti_mod.addImport("cc", c_mod);
+        ti_mod.addImport("cc", compat_mod);
         const ti_obj = b.addObject(.{ .name = "acwm-ext-text-input", .root_module = ti_mod });
         compositor.root_module.addObject(ti_obj);
     }
@@ -1388,7 +1411,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/xdg_output.zig"),
         });
-        xo_mod.addImport("cc", c_mod);
+        xo_mod.addImport("cc", compat_mod);
         xo_mod.addImport("build_options", xo_opts.createModule());
         const xo_obj = b.addObject(.{ .name = "acwm-ext-xdg-output", .root_module = xo_mod });
         compositor.root_module.addObject(xo_obj);
@@ -1402,7 +1425,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/workspace_hdr.zig"),
         });
-        ewh_mod.addImport("cc", c_mod);
+        ewh_mod.addImport("cc", compat_mod);
         const ewh_obj = b.addObject(.{ .name = "acwm-ext-workspace-hdr", .root_module = ewh_mod });
         compositor.root_module.addObject(ewh_obj);
     }
@@ -1415,7 +1438,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/protocol_small.zig"),
         });
-        ext_mod.addImport("cc", c_mod);
+        ext_mod.addImport("cc", compat_mod);
         const ext_obj = b.addObject(.{ .name = "acwm-ext-small", .root_module = ext_mod });
         compositor.root_module.addObject(ext_obj);
     }
@@ -1430,7 +1453,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/pointer_input.zig"),
         });
-        ipi_mod.addImport("cc", c_mod);
+        ipi_mod.addImport("cc", compat_mod);
         ipi_mod.addImport("build_options", ipi_opts.createModule());
         const ipi_obj = b.addObject(.{ .name = "acwm-pointer-input", .root_module = ipi_mod });
         compositor.root_module.addObject(ipi_obj);
@@ -1446,7 +1469,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/pointer_constraints.zig"),
         });
-        ipc_mod.addImport("cc", c_mod);
+        ipc_mod.addImport("cc", compat_mod);
         ipc_mod.addImport("build_options", ipc_opts.createModule());
         const ipc_obj = b.addObject(.{ .name = "acwm-pointer-constraints", .root_module = ipc_mod });
         compositor.root_module.addObject(ipc_obj);
@@ -1462,7 +1485,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/keyboard.zig"),
         });
-        ikb_mod.addImport("cc", c_mod);
+        ikb_mod.addImport("cc", compat_mod);
         ikb_mod.addImport("build_options", ikb_opts.createModule());
         const ikb_obj = b.addObject(.{ .name = "acwm-input-keyboard", .root_module = ikb_mod });
         compositor.root_module.addObject(ikb_obj);
@@ -1476,7 +1499,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/trackpad.zig"),
         });
-        itrp_mod.addImport("cc", c_mod);
+        itrp_mod.addImport("cc", compat_mod);
         const itrp_obj = b.addObject(.{ .name = "acwm-input-trackpad", .root_module = itrp_mod });
         compositor.root_module.addObject(itrp_obj);
     }
@@ -1491,7 +1514,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/tablet.zig"),
         });
-        itab_mod.addImport("cc", c_mod);
+        itab_mod.addImport("cc", compat_mod);
         itab_mod.addImport("build_options", itab_opts.createModule());
         const itab_obj = b.addObject(.{ .name = "acwm-input-tablet", .root_module = itab_mod });
         compositor.root_module.addObject(itab_obj);
@@ -1507,7 +1530,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/touch.zig"),
         });
-        itouch_mod.addImport("cc", c_mod);
+        itouch_mod.addImport("cc", compat_mod);
         itouch_mod.addImport("build_options", itouch_opts.createModule());
         const itouch_obj = b.addObject(.{ .name = "acwm-input-touch", .root_module = itouch_mod });
         compositor.root_module.addObject(itouch_obj);
@@ -1521,7 +1544,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/device.zig"),
         });
-        idev_mod.addImport("cc", c_mod);
+        idev_mod.addImport("cc", compat_mod);
         const idev_obj = b.addObject(.{ .name = "acwm-input-device", .root_module = idev_mod });
         compositor.root_module.addObject(idev_obj);
     }
@@ -1533,7 +1556,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_directives.zig"),
     });
-    odi_mod.addImport("cc", c_mod);
+    odi_mod.addImport("cc", compat_mod);
     const odi_obj = b.addObject(.{ .name = "acwm-option-directives", .root_module = odi_mod });
     compositor.root_module.addObject(odi_obj);
 
@@ -1544,7 +1567,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .root_source_file = b.path("src/config/option_bind.zig"),
     });
-    obi_mod.addImport("cc", c_mod);
+    obi_mod.addImport("cc", compat_mod);
     const obi_obj = b.addObject(.{ .name = "acwm-option-bind", .root_module = obi_mod });
     compositor.root_module.addObject(obi_obj);
 
@@ -1569,23 +1592,21 @@ pub fn build(b: *std.Build) void {
     const ftl_xml = "protocols/wlr-foreign-toplevel-management-unstable-v1.xml";
     const screencopy_xml = "protocols/wlr-screencopy-unstable-v1.xml";
 
-    // acwm-msg — pure unix-socket client (links log/util for the shared code)
-    const msg = cExe(b, target, optimize, "acwm-msg");
-    msg.root_module.addIncludePath(b.path("."));
-    msg.root_module.addIncludePath(b.path("include"));
-    msg.root_module.addCMacro("VERSION", version_define);
-    msg.root_module.addCSourceFiles(.{
-        .root = b.path("."),
-        .files = &.{ "acwm-msg/acwm-msg.c", "src/config/error_store.c", "src/common/log.c", "src/common/util.c" },
-        .flags = cflags(b, &.{}),
+    // acwm-msg — native Zig Unix-socket client. No Wayland, no wlroots.
+    const msg = b.addExecutable(.{
+        .name = "acwm-msg",
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("src/client/msg.zig"),
+        }),
     });
-    applyPkgConfig(b, msg, &.{ "wlroots-0.20", "libpcre2-8", "wayland-client" });
     b.installArtifact(msg);
 
     // acwm-nag — layer-shell notification client
     const nag = cExe(b, target, optimize, "acwm-nag");
     nag.root_module.addIncludePath(b.path("."));
-    nag.root_module.addIncludePath(b.path("include"));
     nag.root_module.addCSourceFiles(.{
         .root = b.path("."),
         .files = &.{"acwm-nag/acwm-nag.c"},
@@ -1604,7 +1625,6 @@ pub fn build(b: *std.Build) void {
     // acwm-launch — app launcher client
     const launch = cExe(b, target, optimize, "acwm-launch");
     launch.root_module.addIncludePath(b.path("."));
-    launch.root_module.addIncludePath(b.path("include"));
     launch.root_module.addCSourceFiles(.{
         .root = b.path("."),
         .files = &.{"acwm-launch/acwm-launch.c"},
@@ -1626,7 +1646,6 @@ pub fn build(b: *std.Build) void {
     if (tray) {
         const portal = cExe(b, target, optimize, "acwm-portal");
         portal.root_module.addIncludePath(b.path("."));
-        portal.root_module.addIncludePath(b.path("include"));
         portal.root_module.addCMacro("_GNU_SOURCE", "1");
         portal.root_module.addCSourceFiles(.{
             .root = b.path("."),
@@ -1659,7 +1678,6 @@ pub fn build(b: *std.Build) void {
     // acwm-greeter — greetd client
     const greeter = cExe(b, target, optimize, "acwm-greeter");
     greeter.root_module.addIncludePath(b.path("."));
-    greeter.root_module.addIncludePath(b.path("include"));
     greeter.root_module.addCMacro("_GNU_SOURCE", "1");
     greeter.root_module.addCSourceFiles(.{
         .root = b.path("."),
@@ -1725,7 +1743,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/variable_expand.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1" })) |dir| {
@@ -1746,7 +1764,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_bar.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_bar_stub.c"),
@@ -1763,7 +1781,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_bind.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1" })) |dir| {
@@ -1785,7 +1803,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/xwayland_primary.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-randr", "xcb-icccm" })) |dir| {
@@ -1809,7 +1827,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/client.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1836,7 +1854,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/overview.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1860,7 +1878,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/main_runtime.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1887,7 +1905,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/switcher/switcher.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1913,7 +1931,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/overview/overview.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1939,7 +1957,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/bar/tray.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm", "libdrm" })) |dir| {
@@ -1970,7 +1988,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/bar/bar.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -1993,7 +2011,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/text_input.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2016,7 +2034,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/xdg_output.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2043,7 +2061,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/workspace_hdr.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2066,7 +2084,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ext-protocol/protocol_small.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2089,7 +2107,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/pointer_input.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2115,7 +2133,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/pointer_constraints.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2141,7 +2159,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/keyboard.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2167,7 +2185,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/trackpad.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2190,7 +2208,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/tablet.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2216,7 +2234,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/touch.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2242,7 +2260,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/input/device.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2265,7 +2283,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_group.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2288,7 +2306,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_xwayland.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2314,7 +2332,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_transition.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2337,7 +2355,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_view.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2362,7 +2380,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_lifecycle.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cli_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -2388,7 +2406,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_init.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cin_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -2412,7 +2430,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_rules.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2435,7 +2453,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_lookup.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
@@ -2460,7 +2478,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_state.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cst_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -2486,7 +2504,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/client_basic.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cb_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -2510,7 +2528,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/monitor_new.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2535,7 +2553,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/monitor_ops.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", xw_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -2559,7 +2577,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/monitor_lifecycle.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2582,7 +2600,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/monitor_output.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2605,7 +2623,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/monitor_query.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2628,7 +2646,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/layer.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2651,7 +2669,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/layer.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2674,7 +2692,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/misc.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2697,7 +2715,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/idle.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2719,7 +2737,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/manage/tab.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2741,7 +2759,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/common.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2764,7 +2782,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/animation/tag.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2786,7 +2804,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/draw/dim-node.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2809,7 +2827,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/common/scene_node.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2832,7 +2850,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/common/util.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2855,7 +2873,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_overview.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2877,7 +2895,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_tail.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2900,7 +2918,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_view.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2923,7 +2941,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_move.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2945,7 +2963,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_layout.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2967,7 +2985,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_focus.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -2990,7 +3008,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/dispatch/bind_tagview.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3012,7 +3030,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/draw/text-node.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3035,7 +3053,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/toml_parse.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3057,7 +3075,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/arrange_resize.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3079,7 +3097,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/arrange.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3101,7 +3119,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/scroll.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3123,7 +3141,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/horizontal.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3145,7 +3163,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/dwindle.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3167,7 +3185,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/layout/vertical.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3189,7 +3207,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ipc/ipc_server.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", ipc_ver.createModule());
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
@@ -3219,7 +3237,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ipc/ipc_watch.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3243,7 +3261,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/ipc/ipc_builders.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
@@ -3266,7 +3284,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/watcher.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3288,7 +3306,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/reapply.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "libudev" })) |dir| {
@@ -3310,7 +3328,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/cleanup.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3332,7 +3350,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/load.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3354,7 +3372,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/binding_parse.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3376,7 +3394,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/error_nag.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3398,7 +3416,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_defaults.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
         test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
@@ -3420,7 +3438,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_directives.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_directives_stub.c"),
@@ -3437,7 +3455,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_device_rule.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_monitor_rule_stub.c"),
@@ -3454,7 +3472,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_window_rule.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_window_rule_stub.c"),
@@ -3471,7 +3489,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_rules.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_rules_stub.c"),
@@ -3488,7 +3506,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_monitor_rule.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_monitor_rule_stub.c"),
@@ -3505,7 +3523,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_array.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_array_stub.c"),
@@ -3522,7 +3540,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_jumplabel.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_bar_stub.c"),
@@ -3539,7 +3557,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_gaps.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3552,7 +3570,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_misc.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3565,7 +3583,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_scroller.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3579,7 +3597,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_animation.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_animation_stub.c"),
@@ -3596,7 +3614,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_device.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3609,7 +3627,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_visuals.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/option_bar_stub.c"),
@@ -3626,7 +3644,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_input.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3639,7 +3657,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_layout.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3652,7 +3670,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/option_session.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3664,7 +3682,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/conflict_check.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("tests/conflict_check_stub.c"),
@@ -3682,7 +3700,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
             .root_source_file = b.path("src/config/error_store.zig"),
         });
-        test_mod.addImport("cc", c_mod);
+        test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);

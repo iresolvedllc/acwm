@@ -23,7 +23,7 @@
 #include <wayland-client.h>
 #include <wayland-util.h>
 
-#include "acwm/common/input-event-codes.h"
+#include <linux/input-event-codes.h>
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #define NAG_NAMESPACE "acwm-nag"

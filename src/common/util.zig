@@ -1,16 +1,12 @@
-//! Port of the non-variadic helpers in src/common/util.c
-//! (strangler-fig Phase 5, common slice 1, slice 44).
+//! Native Zig port of src/common/util.c (strangler-fig Phase 5, slice 44).
 //!
-//! Zig cannot define C-variadic functions, so die() and string_printf()
-//! permanently remain C; the rest of util.c is exported here with the C
-//! twins guarded by ACWM_ZIG_UTIL.
+//! Zig 0.17 can define C-variadic functions, so die() and string_printf()
+//! are native too; src/common/util.c is gone.
 
 const std = @import("std");
 const c = @import("cc");
 
 const WlList = c.struct_wl_list;
-
-extern fn die(fmt: [*:0]const u8, ...) callconv(.c) noreturn;
 
 extern "c" fn calloc(nmemb: usize, size: usize) ?*anyopaque;
 extern "c" fn malloc(size: usize) ?*anyopaque;
@@ -19,7 +15,8 @@ extern "c" fn strlen(str: [*:0]const u8) usize;
 extern "c" fn strcat(dest: [*:0]u8, src: [*:0]const u8) [*:0]u8;
 extern "c" fn memcpy(dest: ?*anyopaque, src: ?*const anyopaque, n: usize) ?*anyopaque;
 extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
-extern "c" fn perror(s: [*:0]const u8) void;
+extern "c" fn perror(s: ?[*:0]const u8) void;
+extern "c" fn vsnprintf(buf: [*c]u8, size: usize, fmt: [*c]const u8, ap: [*c]std.builtin.VaList) c_int;
 extern "c" fn clock_gettime(clk_id: c_int, tp: *c.struct_timespec) c_int;
 extern "c" fn wl_list_insert(list: [*c]WlList, elm: [*c]WlList) void;
 extern "c" fn wl_list_remove(elm: [*c]WlList) void;
@@ -38,6 +35,38 @@ const PCRE2_UTF: u32 = 0x00080000;
 const WLR_ERROR: c_uint = @intCast(c.WLR_ERROR);
 
 extern fn acwm_error_impl(log: bool, verbosity: c_uint, file: [*:0]const u8, line: c_int, fmt: [*:0]const u8, ...) callconv(.c) void;
+
+export fn die(fmt: [*:0]const u8, ...) callconv(.c) noreturn {
+    var ap = @cVaStart();
+    defer @cVaEnd(&ap);
+    var buffer: [4096]u8 = undefined;
+    const n = vsnprintf(&buffer, buffer.len, fmt, @ptrCast(&ap));
+    if (n > 0) {
+        const end = @min(@as(usize, @intCast(n)), buffer.len - 1);
+        std.debug.print("{s}", .{buffer[0..end]});
+    }
+    if (fmt[0] != 0 and fmt[std.mem.len(fmt) - 1] == ':') {
+        std.debug.print(" ", .{});
+        perror(null);
+    } else {
+        std.debug.print("\n", .{});
+    }
+    std.process.exit(1);
+}
+
+export fn string_printf(fmt: [*:0]const u8, ...) callconv(.c) ?[*:0]u8 {
+    var ap = @cVaStart();
+    defer @cVaEnd(&ap);
+    var copy = @cVaCopy(&ap);
+    defer @cVaEnd(&copy);
+    const len = vsnprintf(null, 0, fmt, @ptrCast(&ap));
+    if (len < 0) return null;
+    const size = @as(usize, @intCast(len)) + 1;
+    const raw = malloc(size) orelse return null;
+    const out: [*:0]u8 = @ptrCast(raw);
+    _ = vsnprintf(out, size, fmt, @ptrCast(&copy));
+    return out;
+}
 
 fn span(p: [*:0]const u8) []const u8 {
     return std.mem.span(p);

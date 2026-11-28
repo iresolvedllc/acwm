@@ -58,7 +58,7 @@
 #include <wayland-client.h>
 #include <wayland-util.h>
 
-#include "acwm/common/input-event-codes.h"
+#include <linux/input-event-codes.h>
 #include "acwm-launch-foreign-toplevel-client-protocol.h"
 #include "acwm-launch-layer-shell-client-protocol.h"
 #include "acwm-launch-xdg-shell-client-protocol.h"
