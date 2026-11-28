@@ -13,6 +13,7 @@ concurrency:
 jobs:
   build:
     name: build + test (${{ matrix.system }})
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -36,10 +37,12 @@ jobs:
         run: nix build .#acwm --print-build-logs
 
       - name: Run Zig tests
-        run: nix develop -c zig build test -j1 --summary all
+        timeout-minutes: 40
+        run: timeout 35m nix develop -c zig build test
 
   fmt:
     name: zig fmt
+    timeout-minutes: 10
     runs-on: depot-ubuntu-24.04
     steps:
       - name: Checkout
