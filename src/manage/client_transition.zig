@@ -424,8 +424,14 @@ export fn switch_scratchpad_client_state(cl: *Client) bool {
         reset_foreign_tolevel(cl, oldmon, cl.mon);
         client_update_oldmonname_record(cl, c.server.selected_monitor);
 
-        cl.float_geom.width = @divTrunc(cl.float_geom.width * cl.mon.*.w.width, oldmon.*.w.width);
-        cl.float_geom.height = @divTrunc(cl.float_geom.height * cl.mon.*.w.height, oldmon.*.w.height);
+        // A disabled monitor has its w box zeroed by handle_output_layout_change;
+        // a scratchpad parked there before it was disabled would otherwise
+        // divide by zero below. Keep the stored size when the old monitor
+        // no longer has usable geometry — centering still applies.
+        if (oldmon.*.w.width > 0)
+            cl.float_geom.width = @divTrunc(cl.float_geom.width * cl.mon.*.w.width, oldmon.*.w.width);
+        if (oldmon.*.w.height > 0)
+            cl.float_geom.height = @divTrunc(cl.float_geom.height * cl.mon.*.w.height, oldmon.*.w.height);
         cl.float_geom = client_center_geometry(cl, cl.mon, cl.float_geom, 0, 0);
 
         if (SCRATCHPAD_SHOWN(cl)) {
