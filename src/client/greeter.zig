@@ -751,6 +751,13 @@ pub fn greetd_readline() callconv(.c) [*c]u8 {
 pub fn greetd_exchange(arg_req: [*c]const u8) callconv(.c) [*c]cJSON {
     var req = arg_req;
     _ = &req;
+    // Take ownership of the caller's printed JSON (the cJSON_Print...
+    // output, which for auth responses contains the password): free it on
+    // every exit so the plaintext never lingers in the heap for the life
+    // of the process.
+    defer free(@ptrCast(@constCast(req)));
+    if (req == null)
+        return null;
     var len: usize = strlen(req);
     _ = &len;
     var buf: [*c]u8 = @ptrCast(@alignCast(malloc(len +% @as(usize, 2))));
@@ -804,9 +811,16 @@ pub fn greetd_bool(arg_obj: [*c]const cJSON, arg_key: [*c]const u8) callconv(.c)
     return (cJSON_IsBool(v) != 0) and (cJSON_IsTrue(v) != 0);
 }
 
-pub fn greetd_handle_auth_response(arg_resp: [*c]cJSON) callconv(.c) c_int {
-    var resp = arg_resp;
-    _ = &resp;
+/// Highest number of response-less auth_message round trips before the
+/// greeter gives up (a buggy or hostile greeter could otherwise stream
+/// them forever).
+const GREETER_ACK_ROUNDS_MAX: c_int = 16;
+
+/// Returned by the single-reply handler when greetd asked for an empty
+/// post_auth_message_response and the driver must send one and continue.
+const GREETER_ACK_PENDING: c_int = 2;
+
+fn greetd_handle_auth_response_once(resp: [*c]cJSON) c_int {
     var @"type": [*c]const u8 = greetd_str(resp, "type");
     _ = &@"type";
     if (!(@"type" != null)) {
@@ -825,18 +839,10 @@ pub fn greetd_handle_auth_response(arg_resp: [*c]cJSON) callconv(.c) c_int {
         _ = snprintf(@ptrCast(@alignCast(&m.message)), @sizeOf(@TypeOf(m.message)), "%s", if (msg != null) msg else @as([*c]const u8, @ptrCast(@alignCast(@constCast("Authentication required")))));
         m.message_kind = AUTH_KIND_AUTH_MSG;
         if (!wants_response) {
-            var ack: [*c]cJSON = cJSON_CreateObject();
-            _ = &ack;
-            _ = cJSON_AddStringToObject(ack, "type", "post_auth_message_response");
-            _ = cJSON_AddStringToObject(ack, "response", "");
-            var reply: [*c]cJSON = greetd_exchange(cJSON_PrintUnformatted(ack));
-            _ = &reply;
-            cJSON_Delete(ack);
-            if (!(reply != null)) return -@as(c_int, 1);
-            var r: c_int = greetd_handle_auth_response(reply);
-            _ = &r;
-            cJSON_Delete(reply);
-            return r;
+            // No answer expected: the driver sends an empty ack and keeps
+            // reading. Recursing here let a stream of these exhaust the
+            // stack before login.
+            return GREETER_ACK_PENDING;
         }
         m.state = ST_PASSWORD;
         m.password_len = 0;
@@ -868,6 +874,38 @@ pub fn greetd_handle_auth_response(arg_resp: [*c]cJSON) callconv(.c) c_int {
     _ = snprintf(@ptrCast(@alignCast(&m.message)), @sizeOf(@TypeOf(m.message)), "greetd: unknown reply '%s'", @"type");
     m.message_kind = AUTH_KIND_ERROR;
     return -@as(c_int, 1);
+}
+
+pub fn greetd_handle_auth_response(arg_resp: [*c]cJSON) callconv(.c) c_int {
+    // The caller owns arg_resp (deleted after this returns); follow-up
+    // replies exchanged inside the loop are owned here and freed before
+    // every exit.
+    var resp = arg_resp;
+    var reply: [*c]cJSON = null;
+    var rounds: c_int = 0;
+    while (true) {
+        const r = greetd_handle_auth_response_once(if (reply != null) reply else resp);
+        if (r != GREETER_ACK_PENDING)
+            return r;
+        rounds += 1;
+        if (rounds > GREETER_ACK_ROUNDS_MAX) {
+            _ = snprintf(@ptrCast(@alignCast(&m.message)), @sizeOf(@TypeOf(m.message)), "greetd: too many response-less auth messages");
+            m.message_kind = AUTH_KIND_ERROR;
+            return -@as(c_int, 1);
+        }
+        var ack: [*c]cJSON = cJSON_CreateObject();
+        _ = &ack;
+        _ = cJSON_AddStringToObject(ack, "type", "post_auth_message_response");
+        _ = cJSON_AddStringToObject(ack, "response", "");
+        const next_reply: [*c]cJSON = greetd_exchange(cJSON_PrintUnformatted(ack));
+        _ = &next_reply;
+        cJSON_Delete(ack);
+        if (reply != null)
+            cJSON_Delete(reply);
+        reply = next_reply;
+        if (reply == null)
+            return -@as(c_int, 1);
+    }
 }
 
 pub fn greetd_start_session() callconv(.c) bool {
@@ -982,9 +1020,18 @@ pub fn greetd_connect() callconv(.c) bool {
     _ = &addr;
     _ = memset(@ptrCast(@alignCast(&addr)), 0, @sizeOf(@TypeOf(addr)));
     addr.sun_family = PF_LOCAL;
-    if ((strlen(sock) >= @sizeOf(@TypeOf(addr.sun_path))) or (connect(fd, __CONST_SOCKADDR_ARG{
+    // The path has to be copied into sun_path: connecting to the all-zero
+    // (empty abstract) address always fails, which left the greeter
+    // unable to reach greetd at all.
+    if (strlen(sock) >= @sizeOf(@TypeOf(addr.sun_path))) {
+        _ = fprintf(stderr, "acwm-greeter: greetd socket path is too long\n");
+        _ = close(fd);
+        return false;
+    }
+    _ = memcpy(@ptrCast(@alignCast(&addr.sun_path)), sock, strlen(sock) + 1);
+    if (connect(fd, __CONST_SOCKADDR_ARG{
         .__sockaddr__ = @ptrCast(@alignCast(&addr)),
-    }, @truncate(@sizeOf(@TypeOf(addr)))) < @as(c_int, 0))) {
+    }, @truncate(@sizeOf(@TypeOf(addr)))) < @as(c_int, 0)) {
         _ = fprintf(stderr, "acwm-greeter: cannot connect to greetd: %s\n", strerror(__errno_location().*));
         _ = close(fd);
         return false;
