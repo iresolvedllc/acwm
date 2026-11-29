@@ -98,7 +98,11 @@ export fn change_vt(arg: [*c]const Arg) callconv(.c) i32 {
 
     if (c.server.selected_monitor != null) {
         c.server.chvt_backup_tag = c.server.selected_monitor.*.pertag.*.curtag;
+        // strncpy without a forced NUL left the name unterminated for
+        // long output names (custom headless names can be arbitrary); the
+        // buffer is zeroed once, so truncating to len-1 keeps it valid.
         _ = c.strncpy(&c.server.chvt_backup_monitor_name, c.server.selected_monitor.*.wlr_output.*.name, c.server.chvt_backup_monitor_name.len - 1);
+        c.server.chvt_backup_monitor_name[c.server.chvt_backup_monitor_name.len - 1] = 0;
     }
 
     _ = wlr_session_change_vt(c.server.session, arg.*.ui);

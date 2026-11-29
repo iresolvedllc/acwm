@@ -235,8 +235,10 @@ fn barClockRefresh(relayout: bool) void {
     _ = c.localtime_r(&now, &tmnow);
     const fmt: [*c]const u8 = if (c.config.bar_clock_format != null) c.config.bar_clock_format else "%H:%M";
     buf[0] = 0;
-    _ = c.strftime(&buf, buf.len, fmt, &tmnow);
-    if (buf[0] != 0 and c.strcmp(&bar_clock_text, &buf) != 0)
+    // strftime leaves the buffer indeterminate (glibc: unterminated) when
+    // it runs out of space; check the return value instead of trusting
+    // buf[0] afterwards.
+    if (c.strftime(&buf, buf.len, fmt, &tmnow) != 0 and c.strcmp(&bar_clock_text, &buf) != 0)
         _ = c.snprintf(&bar_clock_text, bar_clock_text.len, "%s", &buf);
 
     const head: [*c]c.struct_wl_list = @ptrCast(&c.server.monitors);
@@ -262,6 +264,10 @@ fn barClockTick(data: ?*anyopaque) callconv(.c) c_int {
         _ = c.localtime_r(&now, &tmnow);
         delay_ms = (60 - tmnow.tm_sec) * 1000;
     }
+    // A leap second (tm_sec == 60) would re-arm with 0 ms and busy-loop
+    // the event loop until the second ticks over.
+    if (delay_ms < 100)
+        delay_ms = 100;
     if (bar_clock_source != null)
         _ = c.wl_event_source_timer_update(bar_clock_source, delay_ms);
     return 0;

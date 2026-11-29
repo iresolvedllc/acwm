@@ -188,8 +188,12 @@ export fn tag_monitor(arg: *const Arg) callconv(.c) i32 {
     reset_foreign_tolevel(cl, oldmon, monitorOpt(cl.mon));
 
     const newmon = monitorOpt(cl.mon) orelse return 0;
-    cl.float_geom.width = @divTrunc(cl.float_geom.width * newmon.w.width, oldmon.w.width);
-    cl.float_geom.height = @divTrunc(cl.float_geom.height * newmon.w.height, oldmon.w.height);
+    // A disabled (zeroed) old monitor cannot provide a usable scale; keep
+    // the stored size instead of dividing by zero.
+    if (oldmon.w.width > 0)
+        cl.float_geom.width = @divTrunc(cl.float_geom.width * newmon.w.width, oldmon.w.width);
+    if (oldmon.w.height > 0)
+        cl.float_geom.height = @divTrunc(cl.float_geom.height * newmon.w.height, oldmon.w.height);
     set_selected_monitor(newmon);
     cl.float_geom = client_center_geometry(cl, newmon, cl.float_geom, 0, 0);
 
@@ -286,8 +290,11 @@ export fn toggle_scratchpad(arg: *const Arg) callconv(.c) i32 {
     while (pos != head) {
         const next = pos.*.next;
         const cl = containerOf(Client, "link", pos);
+        // selected_monitor is checked for null here: comparing against an
+        // `undefined` pointer value is UB-shaped even when the result is
+        // discarded. Null simply never matches a client's monitor.
         if (c.config.scratchpad_cross_monitor == 0 and
-            cl.mon != @as([*c]Monitor, @ptrCast(@constCast(selected orelse undefined))))
+            (selected == null or cl.mon != @as([*c]Monitor, @ptrCast(@constCast(selected.?)))))
         {
             pos = next;
             continue;

@@ -170,6 +170,10 @@ export fn switch_create(switch_device: [*c]c.struct_wlr_switch) callconv(.c) voi
     c.wl_signal_add(&switch_device.*.base.events.destroy, &input_dev.destroy_listener);
 
     const raw_sw = c.calloc(1, @sizeOf(Switch)) orelse {
+        // The destroy listener is already linked into the device's
+        // destroy signal; leaving it attached after freeing input_dev
+        // would fire into freed memory when the device goes away.
+        c.wl_list_remove(&input_dev.destroy_listener.link);
         c.free(input_dev);
         return;
     };

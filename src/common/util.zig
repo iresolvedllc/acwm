@@ -117,7 +117,10 @@ export fn regex_match(pattern: [*c]const u8, str: [*c]const u8) callconv(.c) i32
         return 0;
     };
 
-    const match_data = pcre2_match_data_create_from_pattern_8(re, null);
+    const match_data = pcre2_match_data_create_from_pattern_8(re, null) orelse {
+        pcre2_code_free_8(re);
+        return 0;
+    };
     const subject: [*]const u8 = @ptrCast(str);
     const ret = pcre2_match_8(re, subject, strlen(@ptrCast(str)), 0, 0, match_data, null);
 

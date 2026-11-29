@@ -729,7 +729,8 @@ export fn handle_start_drag(listener: [*c]c.struct_wl_listener, data: ?*anyopaqu
     const drag = @as([*c]c.struct_wlr_drag, @ptrCast(@alignCast(data.?)));
     if (drag.*.icon == null)
         return;
-    drag.*.icon.*.data = &c.wlr_scene_drag_icon_create(c.server.drag_icon, drag.*.icon).*.node;
+    const icon_tree = c.wlr_scene_drag_icon_create(c.server.drag_icon, drag.*.icon) orelse return;
+    drag.*.icon.*.data = &icon_tree.*.node;
     const icon_destroy = @as(*c.struct_wl_listener, @ptrCast(@alignCast(c.ecalloc(1, @sizeOf(c.struct_wl_listener)) orelse return)));
     icon_destroy.notify = handle_drag_icon_destroy;
     c.wl_signal_add(&drag.*.icon.*.events.destroy, icon_destroy);
