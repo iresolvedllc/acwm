@@ -89,7 +89,7 @@ acwm is not packaged by distributions yet. Build from source:
 git clone https://github.com/iresolvedllc/acwm.git
 cd acwm
 
-# Zig build (Zig 0.17), installed system-wide:
+# Zig build (Zig 0.17.1), installed system-wide:
 sudo zig build --prefix=/usr -Doptimize=ReleaseFast
 ```
 
@@ -97,7 +97,7 @@ Dependencies: `wayland`, `wayland-protocols`, `wlroots 0.20`, `scenefx 0.5`,
 `libinput`, `libxkbcommon`, `pixman`, `pcre2`, `pango`/`cairo`, `cjson`,
 `gdk-pixbuf`, `libdrm`, `xcb` + `xcb-util-wm` (Xwayland support),
 `libdisplay-info`, `hwdata`, `seatd`, and `libsystemd` (bar tray + portal
-backend). Zig 0.17 is the only build system now.
+backend). Zig 0.17.1 is required (`zig version` must print 0.17.1).
 
 Distribution packages (RPM v4/v6, Void XBPS, Gentoo, Guix, Nix) are described
 in [PACKAGING.md](PACKAGING.md).

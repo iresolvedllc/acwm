@@ -11,8 +11,11 @@ Official release artifacts are built for:
 - `x86_64` Linux
 - `aarch64` Linux
 
-The compositor requires Wayland, wlroots 0.20, scenefx 0.5 and Zig 0.17.x to
-build. Runtime packages use the distribution packages of those libraries.
+The compositor requires Wayland, wlroots 0.20, scenefx 0.5 and Zig 0.17.1 to
+build. Zig 0.17.0 miscompiles release builds, and the compiler does not
+enforce `minimum_zig_version`, so a source or distro build must run
+`zig version` and see `0.17.1`. Runtime packages use the distribution
+packages of the C libraries.
 
 ## Release artifacts
 
@@ -95,7 +98,11 @@ guix package -f acwm.scm -i
 
 The recipe uses Guix's `zig-build-system`, `wlroots-0.20` and `scenefx`.
 Tray and screencast portal support are disabled because Guix does not provide
-libsystemd. Zig 0.17 is required.
+libsystemd. Guix's `zig` package is 0.16.0 (packages.guix.gnu.org, checked
+2026-11-28; `guix` is not installed in this workspace, so this was not
+confirmed with `guix show`). `guix build -f acwm.scm` therefore does not
+use Zig 0.17.1 until Guix ships that compiler. The recipe does not vendor
+a Zig tarball.
 
 ### Nix
 

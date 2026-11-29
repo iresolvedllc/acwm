@@ -343,8 +343,12 @@ pub fn build(b: *std.Build) void {
         \\#include <sys/mman.h>
         \\#include <sys/socket.h>
         \\#include <sys/stat.h>
+        \\#include <dirent.h>
+        \\#include <math.h>
+        \\#include <signal.h>
         \\#include <sys/types.h>
         \\#include <sys/un.h>
+        \\#include <sys/wait.h>
         \\#include <time.h>
         \\#include <unistd.h>
         \\#include <wayland-client.h>

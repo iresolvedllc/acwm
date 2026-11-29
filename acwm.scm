@@ -34,6 +34,9 @@
                         #:recursive? #t
                         #:select? (or (git-predicate (current-source-directory))
                                       (const #t))))
+    ;; Guix's zig package is 0.16.0 (packages.guix.gnu.org, 2026-11-28).
+    ;; This recipe uses that compiler until Guix ships 0.17.1. Do not
+    ;; vendor a Zig tarball here.
     (build-system zig-build-system)
     (arguments
      (list #:install-source? #f

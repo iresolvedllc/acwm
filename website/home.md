@@ -40,7 +40,7 @@ features:
 # Nix
 nix build github:iresolvedllc/acwm
 
-# or from source (Zig 0.17)
+# or from source (Zig 0.17.1)
 git clone https://github.com/iresolvedllc/acwm.git
 cd acwm
 zig build

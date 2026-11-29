@@ -10,8 +10,9 @@ arch="$(xbps-uhelper arch 2>/dev/null || uname -m)"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
-# Prefer the distro Zig when it is new enough, otherwise use the pinned build.
-if command -v zig >/dev/null 2>&1 && zig version | grep -q '^0\.17\.'; then
+# Prefer a system Zig only when it is exactly 0.17.1. 0.17.0 miscompiles
+# release builds, and the compiler does not enforce minimum_zig_version.
+if command -v zig >/dev/null 2>&1 && [ "$(zig version)" = "0.17.1" ]; then
     zig_bin="$(command -v zig)"
 else
     case "$arch" in

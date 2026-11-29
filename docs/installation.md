@@ -195,7 +195,8 @@ You will need to build `wlroots` and `scenefx` manually as well.
    ```
 
 3. **Build acwm**
-   Finally, compile the compositor itself.
+   Finally, compile the compositor itself. This requires Zig 0.17.1
+   (`zig version` prints `0.17.1`).
    ```bash
    git clone https://github.com/iresolvedllc/acwm.git
    cd acwm

@@ -22,7 +22,10 @@ checksum="SKIP ${_zig_sha}"
 
 do_build() {
     local zig="${wrksrc}/zig-${_zig_arch}-linux-0.17.1/zig"
-    [ -x "$zig" ] || zig="$(command -v zig)"
+    if [ ! -x "$zig" ]; then
+        msg_error "acwm requires the pinned Zig 0.17.1 at ${zig}\n"
+        return 1
+    fi
     "$zig" build \
         -Doptimize=ReleaseFast \
         -Dversion="${version}" \

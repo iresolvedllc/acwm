@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     name: build + test (${{ matrix.system }})
-    timeout-minutes: 45
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +42,10 @@ jobs:
       - name: Run Zig tests
         timeout-minutes: 40
         run: timeout 35m nix develop -c zig build test
+
+      - name: Run Zig tests (ReleaseSafe)
+        timeout-minutes: 90
+        run: timeout 80m nix develop -c zig build test -Doptimize=ReleaseSafe
 
   fmt:
     name: zig fmt

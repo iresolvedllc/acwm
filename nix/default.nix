@@ -27,6 +27,8 @@
   debug ? false,
   version ? "0.1.1",
 }:
+assert lib.assertMsg (zig.version == "0.17.1")
+  "acwm requires Zig 0.17.1 (nixpkgs provided ${zig.version})";
 stdenv.mkDerivation {
   pname = "acwm";
   inherit version;

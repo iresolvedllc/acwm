@@ -40,14 +40,19 @@ DEPEND="${RDEPEND}
 	dev-libs/wayland
 	dev-libs/wayland-protocols
 "
-# Any Zig >= 0.17.x: the toolchain does not enforce the version floor in
-# build.zig.zon, so a too-old compiler fails late with misleading errors.
+# Zig 0.17.1 exactly. The toolchain does not enforce minimum_zig_version
+# in build.zig.zon, and 0.17.0 miscompiles release builds.
 BDEPEND="
 	dev-lang/zig
 	virtual/pkgconfig
 "
 
 src_compile() {
+	local zig_version
+	zig_version="$(zig version)" || die "zig version failed"
+	if [[ "${zig_version}" != "0.17.1" ]]; then
+		die "acwm requires Zig 0.17.1 (found ${zig_version})"
+	fi
 	zig build \
 		-Doptimize=ReleaseFast \
 		-Dversion=${PV} \
