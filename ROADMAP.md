@@ -347,9 +347,9 @@ green.
       translate-c unit (`src/ffi_headers.zig`) is third-party-only and the
       compositor module no longer adds `-Iinclude`. `acwm-msg`,
       `common/log.c`, `common/util.c` and `error_store.c` are native
-      (the three C files are deleted); remaining first-party C is the four
-      companion clients, `bar/tray_vtable.c`, `common/sig_ign.c` and the
-      test stubs.
+      (the three C files are deleted); at that point remaining first-party C
+      was the four companion clients, `bar/tray_vtable.c`, `common/sig_ign.c`
+      and the test stubs.
 - [x] Header directory deleted: all 77 C test stubs were translated to
       Zig (`tests/*.zig`, linked through `addZigStub`), `include/` is gone,
       and no C file includes a first-party header.
@@ -869,16 +869,16 @@ green.
       is the only build system. Removed 53 compositor C files whose symbols
       now live in Zig (all guarded modules, config twins, layout/animation
       ports, main.c). A Zig `src/main_entry.zig` now provides the native
-      entry point. Remaining C is limited to genuinely shared or unported
-      glue: `common/log.c` (variadic), `common/util.c` (variadic helpers
-      shared with clients), `config/error_store.c` (shared with acwm-msg),
-      `bar/tray_vtable.c` (sd-bus macros). The formerly-unported helpers
+      entry point. At that point remaining C was limited to genuinely shared
+      or unported glue: `common/log.c` (variadic), `common/util.c` (variadic
+      helpers shared with clients), `config/error_store.c` (shared with
+      acwm-msg) and `bar/tray_vtable.c` (sd-bus macros). The formerly-unported helpers
       are now Zig too: scene snapshots (`src/animation/snapshot.zig`),
       cursor globals (`src/input/pointer_input.zig` exports),
       IPC helpers (`src/ipc/ipc_helpers.zig`), bind action callbacks
       (`src/dispatch/bind_actions.zig`) and the option dispatcher
-      (`src/config/parse_option.zig`). Only four C files remain, all
-      shared glue for the C companion clients or variadic backends
+      (`src/config/parse_option.zig`). Those files have since been ported as
+      well, so no first-party C remains.
 - [x] CI: `.github/workflows/ci.yml` builds `.#acwm` and runs
       `zig build test` on Depot runners for x86_64-linux and aarch64-linux, plus a
       `zig fmt --check build.zig src` job; all Zig sources are formatted
