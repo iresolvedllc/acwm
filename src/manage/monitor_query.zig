@@ -104,17 +104,28 @@ export fn monitor_from_direction(dir: c.enum_wlr_direction) callconv(.c) [*c]Mon
 
 export fn monitor_from_cycle(dir: i32) callconv(.c) [*c]Monitor {
     const selected = monitorOpt(c.server.selected_monitor) orelse return null;
-    var m: *Monitor = selected;
-    const nmons = c.wl_list_length(&c.server.monitors);
+    const self_link: [*c]c.struct_wl_list = @ptrCast(&selected.link);
+    const sentinel: [*c]c.struct_wl_list = @ptrCast(&c.server.monitors);
+    var pos = if (dir == c.MON_NEXT) selected.link.next else selected.link.prev;
 
+    // Walk the ring by link position so the head sentinel is skipped
+    // before the container_of cast — converting the sentinel yields a
+    // Monitor pointer aliasing the server struct, whose garbage
+    // wlr_output/enabled bytes could pass the checks and get returned to
+    // callers as a real monitor.
     var i: i32 = 0;
+    const nmons = c.wl_list_length(&c.server.monitors);
     while (i < nmons) : (i += 1) {
-        if (dir == c.MON_NEXT)
-            m = containerOf(Monitor, "link", m.link.next)
-        else
-            m = containerOf(Monitor, "link", m.link.prev);
-        if (m != selected and m.wlr_output != null and m.wlr_output.*.enabled)
+        if (pos == self_link)
+            break;
+        if (pos == sentinel) {
+            pos = if (dir == c.MON_NEXT) pos.*.next else pos.*.prev;
+            continue;
+        }
+        const m = containerOf(Monitor, "link", pos);
+        if (m.wlr_output != null and m.wlr_output.*.enabled)
             return m;
+        pos = if (dir == c.MON_NEXT) pos.*.next else pos.*.prev;
     }
     return null;
 }
@@ -532,6 +543,13 @@ test "monitor cycle and directional lookup" {
     oa.enabled = false;
     try testing.expect(monitor_from_cycle(c.MON_NEXT) == &cc);
     oa.enabled = true;
+    // Edge case: cycling from the ring tail steps onto the wl_list head
+    // sentinel; it must be skipped instead of reinterpreted as a Monitor
+    // aliasing the server struct.
+    c.server.selected_monitor = &a;
+    try testing.expect(monitor_from_cycle(c.MON_NEXT) == &cc);
+    try testing.expect(monitor_from_cycle(c.MON_PREV) == &b);
+
     c.server.selected_monitor = null;
     try testing.expect(monitor_from_cycle(c.MON_NEXT) == null);
 
