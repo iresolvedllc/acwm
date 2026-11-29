@@ -10,7 +10,10 @@ SRC_URI="https://github.com/iresolvedllc/acwm/releases/download/v${PV}/acwm-${PV
 LICENSE="GPL-3.0-or-later"
 SLOT="0"
 KEYWORDS="~amd64 ~arm64"
-IUSE="X"
+# X gates Xwayland support; systemd gates the SNI tray + screenshot portal
+# (both are libsystemd-backed). elogind users: leave systemd off, the
+# compositor core does not require it.
+IUSE="X systemd"
 
 RDEPEND="
 	dev-libs/cjson
@@ -19,22 +22,26 @@ RDEPEND="
 	gui-libs/wlroots:0.20
 	media-libs/libglvnd
 	media-libs/mesa
-	sys-apps/systemd
 	x11-libs/cairo
 	x11-libs/gdk-pixbuf
 	x11-libs/libdrm
 	x11-libs/libinput
-	x11-libs/libxcb
 	x11-libs/libxkbcommon
 	x11-libs/pango
 	x11-libs/pixman
-	x11-libs/xcb-util-wm
-	x11-base/xwayland
+	X? (
+		x11-libs/libxcb
+		x11-libs/xcb-util-wm
+		x11-base/xwayland
+	)
+	systemd? ( sys-apps/systemd )
 "
 DEPEND="${RDEPEND}
 	dev-libs/wayland
 	dev-libs/wayland-protocols
 "
+# Any Zig >= 0.17.x: the toolchain does not enforce the version floor in
+# build.zig.zon, so a too-old compiler fails late with misleading errors.
 BDEPEND="
 	dev-lang/zig
 	virtual/pkgconfig
@@ -46,7 +53,7 @@ src_compile() {
 		-Dversion=${PV} \
 		-Dsysconfdir=/etc \
 		-Dxwayland=$(usex X true false) \
-		-Dtray=true \
+		-Dtray=$(usex systemd true false) \
 		--prefix "${T}/stage" || die "zig build failed"
 }
 

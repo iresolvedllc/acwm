@@ -581,7 +581,7 @@ fn resetWatchState() void {
 }
 
 fn newWatcher(fd: c_int, kind: c.uint) *Watcher {
-    const raw = malloc(@sizeOf(Watcher)) orelse unreachable;
+    const raw = malloc(@sizeOf(Watcher)) orelse @panic("acwm: out of memory");
     const wc: *Watcher = @ptrCast(@alignCast(raw));
     wc.* = std.mem.zeroes(Watcher);
     wc.fd = fd;

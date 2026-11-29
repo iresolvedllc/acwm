@@ -191,12 +191,15 @@ export fn handle_new_output(listener: [*c]c.struct_wl_listener, data: ?*anyopaqu
 
     c.wlr_output_layout_get_box(c.server.output_layout, output, &m.m);
 
-    c.wl_list_insert(&c.server.monitors, &m.link);
-
+    // Allocate pertag before the monitor is published on the list: a
+    // half-initialized monitor in the global list (no pertag, no destroy
+    // listener attached yet) would deref null in tab/arrange paths.
     m.pertag = @ptrCast(@alignCast(c.ecalloc(1, @sizeOf(c.Pertag)) orelse return));
     var slot: usize = 0;
     while (slot < 32) : (slot += 1)
         m.pertag.*.scroller_state[slot] = null;
+
+    c.wl_list_insert(&c.server.monitors, &m.link);
 
     if (c.server.chvt_backup_tag != 0 and
         regex_match(&c.server.chvt_backup_monitor_name[0], output.name) != 0)

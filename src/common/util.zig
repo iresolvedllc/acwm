@@ -72,6 +72,9 @@ fn span(p: [*:0]const u8) []const u8 {
     return std.mem.span(p);
 }
 
+/// Contract: dies on allocation failure (C twin parity), so callers'
+/// `orelse` branches after an ecalloc call are dead code kept only to
+/// satisfy the optional return type of the exported symbol.
 export fn ecalloc(nmemb: usize, size: usize) callconv(.c) ?*anyopaque {
     return calloc(nmemb, size) orelse die("calloc:");
 }

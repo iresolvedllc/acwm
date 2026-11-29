@@ -81,7 +81,7 @@ mkdir -p /var/db/repos/acwm
 tar -xzf acwm-<ver>-gentoo-overlay.tar.gz -C /var/db/repos/acwm
 eselect repository add acwm local /var/db/repos/acwm
 emerge --sync acwm
-emerge gui-wm/acwm
+emerge app-misc/acwm
 ```
 
 ### Guix

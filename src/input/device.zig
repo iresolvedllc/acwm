@@ -335,7 +335,7 @@ test "seat device destroy removes the device and updates capabilities" {
 }
 
 fn allocInputDevice(dev: [*c]c.struct_wlr_input_device) *InputDevice {
-    const raw = c.calloc(1, @sizeOf(InputDevice)) orelse unreachable;
+    const raw = c.calloc(1, @sizeOf(InputDevice)) orelse @panic("acwm: out of memory");
     const idev = @as(*InputDevice, @ptrCast(@alignCast(raw)));
     idev.wlr_device = dev;
     listInit(&idev.destroy_listener.link);
