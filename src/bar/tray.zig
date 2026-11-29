@@ -343,6 +343,10 @@ fn itemPropsDone(m: ?*Message, userdata: ?*anyopaque, ret_error: ?*Error) callco
             } else if (strcmp(key, "IconPixmap") == 0) {
                 r = readPixmapVariant(m, item);
                 if (r >= 0) {
+                    // A second IconPixmap entry is legal D-Bus: release the
+                    // first take-over before it is overwritten, or the
+                    // first pixmap list (and its pixel buffers) leaks.
+                    if (pixmaps != null) freePixmaps(pixmaps, pixmap_count);
                     pixmaps = item.pixmaps;
                     pixmap_count = item.pixmap_count;
                     item.pixmaps = null;
@@ -735,6 +739,30 @@ export fn tray_reload() callconv(.c) void {
     }
     tray_fd_source = wl_event_loop_add_fd(c.server.event_loop, sd_bus_get_fd(tray_bus), c.WL_EVENT_READABLE, trayDispatchReady, null);
     _ = trayDispatchReady(0, 0, null);
+
+    // Re-enable after a bar disable→enable cycle (cleanup dropped
+    // readiness and destroyed the items) and re-arm after a reconnect
+    // (surviving items kept slots bound to the dead bus, so their
+    // NewIcon/NewStatus/etc. signals never matched again).
+    items_ready = true;
+    var pos = items.next;
+    const head: [*c]c.struct_wl_list = @ptrCast(&items);
+    while (pos != head) : (pos = pos.*.next) {
+        const item = itemFromLink(pos);
+        var i: usize = 0;
+        while (i < item.slots.len) : (i += 1) {
+            if (item.slots[i] != null) {
+                _ = sd_bus_slot_unref(item.slots[i]);
+                item.slots[i] = null;
+            }
+        }
+        if (item.props_slot != null) {
+            _ = sd_bus_slot_unref(item.props_slot);
+            item.props_slot = null;
+        }
+        itemListenSignals(item);
+        itemRefreshAsync(item);
+    }
 }
 
 export fn tray_init(loop: ?*c.struct_wl_event_loop) callconv(.c) void {
@@ -839,6 +867,27 @@ test "tray init, reload and cleanup wire the bus" {
     tray_cleanup();
     try testing.expect(!items_ready);
     try testing.expectEqual(@as(c_int, 1), stub_fd_remove_calls);
+}
+
+test "tray re-enables after a disable/enable cycle" {
+    resetTrayWorld();
+    tray_init(null);
+    tray_cleanup();
+    try testing.expect(!items_ready);
+
+    // Regression: re-creating the bus used to leave items_ready false, so
+    // aw_tray_register_item (and tray_sync_bar) never ran again and no
+    // SNI could register for the rest of the session.
+    tray_reload();
+    try testing.expect(items_ready);
+    stub_read_string = "/StatusNotifierItem";
+    stub_sender = ":1.9";
+    _ = aw_tray_register_item(null, null, null);
+    try testing.expectEqual(@as(c_int, 1), stub_call_async_calls);
+    // 5 item signal matches + the NameOwnerChanged match from tray_reload
+    try testing.expectEqual(@as(c_int, 6), stub_match_calls);
+    tray_cleanup();
+    try testing.expect(!items_ready);
 }
 
 test "items create, match and destroy with pixmaps" {

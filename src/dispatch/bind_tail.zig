@@ -195,8 +195,11 @@ fn scrollerApplyStack(cl_in: ?*Client, target_in: ?*Client, direction: i32) void
             if (stack_head != null and cl != stack_head.?)
                 wl_list_safe_reinsert_prev(&stack_head.?.link, &cl.link);
         } else if (direction == c.RIGHT or direction == c.DOWN) {
+            // Anchor on the tail: the head check above guarded this
+            // branch too, so a RIGHT/DOWN move landed second in the stack
+            // instead of last (inherited from the C twin — fix both).
             if (stack_tail != null and cl != stack_tail.?)
-                wl_list_safe_reinsert_next(&stack_head.?.link, &cl.link);
+                wl_list_safe_reinsert_next(&stack_tail.?.link, &cl.link);
         }
         sync_scroller_state_to_clients(m, tag);
         arrange(m, false, false);

@@ -129,18 +129,22 @@ export fn touch_apply_xwayland_scale(surface: [*c]c.struct_wlr_surface, sx: *f64
 export fn handle_cursor_touch_down(listener: [*c]c.struct_wl_listener, data: ?*anyopaque) callconv(.c) void {
     _ = listener;
     const event = @as(*c.struct_wlr_touch_down_event, @ptrCast(@alignCast(data.?)));
+
+    ipc_notify_device_event(&event.*.touch.*.base);
+
+    // Check before allocating: with touch disabled every down event used
+    // to leak one TouchPoint (the listeners are wired regardless of the
+    // config flag).
+    if (c.config.touch_enable == 0) {
+        touch_finish_all();
+        return;
+    }
+
     const raw = c.ecalloc(1, @sizeOf(TouchPoint)) orelse return;
     const point = @as(*TouchPoint, @ptrCast(@alignCast(raw)));
     var x_offset: f64 = 0;
     var y_offset: f64 = 0;
     var cl: [*c]Client = null;
-
-    ipc_notify_device_event(&event.*.touch.*.base);
-
-    if (c.config.touch_enable == 0) {
-        touch_finish_all();
-        return;
-    }
 
     touch_apply_monitor_mapping(event.*.touch);
     acwm_notify_activity(c.server.seat);
