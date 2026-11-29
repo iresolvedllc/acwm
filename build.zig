@@ -4,15 +4,6 @@ const ffi_headers = @import("src/ffi_headers.zig");
 const wayland_pkg = @import("wayland");
 const WaylandScanner = wayland_pkg.Scanner;
 
-const common_cflags = [_][]const u8{
-    "-U_FORTIFY_SOURCE",
-    "-Wno-unused-function",
-    "-Wno-unused-parameter",
-    "-Wno-unused-result",
-    "-DWLR_USE_UNSTABLE",
-    "-D_POSIX_C_SOURCE=200809L",
-};
-
 /// Runs a program at configure time and returns trimmed stdout (null on error).
 fn capture(b: *std.Build, argv: []const []const u8) ?[]const u8 {
     switch (b.runFallible(argv, .{ .stderr_behavior = .ignore })) {
@@ -37,7 +28,7 @@ fn cExe(
 }
 
 fn dupe(b: *std.Build, s: []const u8) []const u8 {
-    return b.allocator.dupe(u8, s) catch "";
+    return b.allocator.dupe(u8, s) catch @panic("acwm build: out of memory duplicating a configure-time string");
 }
 
 /// Attaches a Zig test stub (tests/<name>.zig) to a test artifact.
@@ -130,14 +121,6 @@ fn hasPkg(b: *std.Build, name: []const u8) bool {
     return capture(b, &.{ "pkg-config", "--exists", name }) != null;
 }
 
-/// Builds per-executable C flags (common flags + extra defines).
-fn cflags(b: *std.Build, extra: []const []const u8) []const []const u8 {
-    var flags: std.ArrayList([]const u8) = .empty;
-    for (common_cflags) |f| flags.append(b.allocator, f) catch {};
-    for (extra) |f| flags.append(b.allocator, dupe(b, f)) catch {};
-    return flags.items;
-}
-
 /// Protocol codegen: wayland-scanner at build step level.
 const Protos = struct {
     b: *std.Build,
@@ -224,13 +207,21 @@ pub fn build(b: *std.Build) void {
     const commit = capture(b, &.{ "git", "rev-parse", "--short", "HEAD" }) orelse "release";
     const version_define = b.fmt("\"acwm-{s}({s})\"", .{ version, commit });
 
-    const wl_protocol_dir = capture(b, &.{ "pkg-config", "--variable=pkgdatadir", "wayland-protocols" }) orelse "";
+    // Required at configure time: without it the scanner is handed paths
+    // like "/stable/xdg-shell/xdg-shell.xml" and fails deep inside a
+    // wayland-scanner run step instead of telling the user what to install.
+    const wl_protocol_dir = capture(b, &.{ "pkg-config", "--variable=pkgdatadir", "wayland-protocols" }) orelse
+        std.process.fatal("acwm build: pkg-config could not locate wayland-protocols (install wayland-protocols and its .pc file)", .{});
 
     const io = b.graph.io;
-    const root_dir = Io.Dir.cwd().openDir(io, ".", .{}) catch unreachable;
+    const root_dir = Io.Dir.cwd().openDir(io, ".", .{}) catch @panic("acwm build: cannot open the project root directory");
 
     const xwayland = b.option(bool, "xwayland", "Enable Xwayland support (auto)") orelse hasPkg(b, "xcb");
     const tray = b.option(bool, "tray", "Enable the SNI system tray / portal (libsystemd)") orelse hasPkg(b, "libsystemd");
+    std.debug.print(
+        "acwm configure: version={s} commit={s} xwayland={s} tray={s} sysconfdir={s}\n",
+        .{ version, commit, if (xwayland) "on" else "off", if (tray) "on" else "off", sysconfdir },
+    );
 
     // Third-party FFI translation unit. The first-party model is native Zig
     // in src/core; only system/distro headers are translated here.
@@ -284,12 +275,12 @@ pub fn build(b: *std.Build) void {
         .gen_server = b.addWriteFiles(),
         .gen_client = b.addWriteFiles(),
         .server_headers = blk: {
-            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            const m = b.allocator.create(std.StringHashMap(void)) catch @panic("acwm build: out of memory allocating the protocol header table");
             m.* = std.StringHashMap(void).init(b.allocator);
             break :blk m;
         },
         .client_headers = blk: {
-            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            const m = b.allocator.create(std.StringHashMap(void)) catch @panic("acwm build: out of memory allocating the protocol header table");
             m.* = std.StringHashMap(void).init(b.allocator);
             break :blk m;
         },
@@ -403,12 +394,12 @@ pub fn build(b: *std.Build) void {
         .gen_server = b.addWriteFiles(),
         .gen_client = b.addWriteFiles(),
         .server_headers = blk: {
-            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            const m = b.allocator.create(std.StringHashMap(void)) catch @panic("acwm build: out of memory allocating the protocol header table");
             m.* = std.StringHashMap(void).init(b.allocator);
             break :blk m;
         },
         .client_headers = blk: {
-            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            const m = b.allocator.create(std.StringHashMap(void)) catch @panic("acwm build: out of memory allocating the protocol header table");
             m.* = std.StringHashMap(void).init(b.allocator);
             break :blk m;
         },
@@ -1805,8 +1796,8 @@ pub fn build(b: *std.Build) void {
 
         // command (PATH-resolved) so no install-prefix substitution is
         // needed at configure time.
-        const unit_in = root_dir.readFileAlloc(io, "assets/acwm-portal.service", b.allocator, Io.Limit.limited(1 << 16)) catch "";
-        const unit_out = std.mem.replaceOwned(u8, b.allocator, unit_in, "@bindir@/", "") catch "";
+        const unit_in = root_dir.readFileAlloc(io, "assets/acwm-portal.service", b.allocator, Io.Limit.limited(1 << 16)) catch std.process.fatal("acwm build: failed to read assets/acwm-portal.service", .{});
+        const unit_out = std.mem.replaceOwned(u8, b.allocator, unit_in, "@bindir@/", "") catch @panic("acwm build: out of memory templating the portal unit");
         const unit_gen = b.addWriteFiles().add("lib/systemd/user/acwm-portal.service", unit_out);
         b.getInstallStep().dependOn(&b.addInstallFile(unit_gen, "lib/systemd/user/acwm-portal.service").step);
 
@@ -1829,8 +1820,8 @@ pub fn build(b: *std.Build) void {
             b.fmt("assets/man/{s}.1", .{man}),
             b.allocator,
             Io.Limit.limited(1 << 16),
-        ) catch continue;
-        const out = std.mem.replaceOwned(u8, b.allocator, template, "@VERSION@", version) catch continue;
+        ) catch std.process.fatal("acwm build: failed to read assets/man/{s}.1", .{man});
+        const out = std.mem.replaceOwned(u8, b.allocator, template, "@VERSION@", version) catch @panic("acwm build: out of memory templating a man page");
         const gen = wf_misc.add(b.fmt("share/man/man1/{s}.1", .{man}), out);
         b.getInstallStep().dependOn(&b.addInstallFile(gen, b.fmt("share/man/man1/{s}.1", .{man})).step);
     }
