@@ -359,11 +359,15 @@ export fn apply_window_snap(cl: *Client) callconv(.c) void {
     var snap_left: i64 = 99999;
     var snap_right: i64 = 99999;
 
-    const cbw: u32 = if (!c.server.render_border or cl.fake_no_border) cl.bw else 0;
-    const cx: u32 = @intCast(cl.geom.x + @as(i32, @intCast(cbw)));
-    const cy: u32 = @intCast(cl.geom.y + @as(i32, @intCast(cbw)));
-    const cw: u32 = @intCast(cl.geom.width - 2 * @as(i32, @intCast(cbw)));
-    const ch: u32 = @intCast(cl.geom.height - 2 * @as(i32, @intCast(cbw)));
+    const cbw: i32 = if (!c.server.render_border or cl.fake_no_border) @intCast(cl.bw) else 0;
+    // The C twin computes these through uint32_t, so a floating window
+    // dragged past the layout origin wraps to a huge coordinate and simply
+    // fails the snap-distance checks on that side. bitCast keeps that exact
+    // behaviour; the checked casts used to trap on negative geometry.
+    const cx: u32 = @as(u32, @bitCast(cl.geom.x +% cbw));
+    const cy: u32 = @as(u32, @bitCast(cl.geom.y +% cbw));
+    const cw: u32 = @as(u32, @bitCast(cl.geom.width -% (2 * cbw)));
+    const ch: u32 = @as(u32, @bitCast(cl.geom.height -% (2 * cbw)));
 
     var pos = c.server.clients.next;
     const head: [*c]c.struct_wl_list = @ptrCast(&c.server.clients);
@@ -373,11 +377,11 @@ export fn apply_window_snap(cl: *Client) callconv(.c) void {
         if (tc.isfloating != 0 and tc.iskilling == 0 and ts != null and ts.*.mapped and
             VISIBLEON(tc, cl.mon))
         {
-            const tcbw: u32 = if (!c.server.render_border or tc.fake_no_border) tc.bw else 0;
-            const tcx: u32 = @intCast(tc.geom.x + @as(i32, @intCast(tcbw)));
-            const tcy: u32 = @intCast(tc.geom.y + @as(i32, @intCast(tcbw)));
-            const tcw: u32 = @intCast(tc.geom.width - 2 * @as(i32, @intCast(tcbw)));
-            const tch: u32 = @intCast(tc.geom.height - 2 * @as(i32, @intCast(tcbw)));
+            const tcbw: i32 = if (!c.server.render_border or tc.fake_no_border) @intCast(tc.bw) else 0;
+            const tcx: u32 = @as(u32, @bitCast(tc.geom.x +% tcbw));
+            const tcy: u32 = @as(u32, @bitCast(tc.geom.y +% tcbw));
+            const tcw: u32 = @as(u32, @bitCast(tc.geom.width -% (2 * tcbw)));
+            const tch: u32 = @as(u32, @bitCast(tc.geom.height -% (2 * tcbw)));
 
             const left_temp: i64 = @as(i64, cx) - tcx - tcw;
             const right_temp: i64 = @as(i64, tcx) - cx - cw;
@@ -916,6 +920,15 @@ test "window snapping aligns to screen and neighbour edges" {
     cl.geom = mkBox(890, 5, 100, 100);
     apply_window_snap(&cl);
     try testing.expectEqual(@as(i32, 890), cl.geom.x);
+
+    // Crash regression: a drag can end with the window left/top of the
+    // layout origin. The C twin's uint32_t wrap makes those distances fail
+    // the snap checks; the checked casts used to trap on the negatives.
+    c.config.snap_distance = 10;
+    cl.geom = mkBox(-60, -5, 100, 100);
+    apply_window_snap(&cl);
+    try testing.expectEqual(@as(i32, -60), cl.geom.x);
+    try testing.expectEqual(@as(i32, -5), cl.geom.y);
 
     cl.isfloating = 0;
     const calls = stub_resize_calls;
