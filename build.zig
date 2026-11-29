@@ -50,6 +50,10 @@ fn addZigStub(
     mod.addImport("cc", compat_mod);
     mod.addImport("ffi", ffi_mod);
     const obj = b.addObject(.{ .name = b.fmt("stub-{s}", .{name}), .root_module = mod });
+    // LLVM on aarch64 refuses @cVaStart ("disabled due to miscompilations").
+    // The stubs, and the two C-variadic objects below, use the self-hosted
+    // backend for that lowering. Every other object stays on LLVM.
+    if (target.result.cpu.arch == .aarch64) obj.use_llvm = false;
     unit_tests.root_module.addObject(obj);
 }
 
@@ -464,6 +468,7 @@ pub fn build(b: *std.Build) void {
     });
     log_mod.addImport("cc", compat_mod);
     const log_obj = b.addObject(.{ .name = "acwm-log", .root_module = log_mod });
+    if (target.result.cpu.arch == .aarch64) log_obj.use_llvm = false;
     compositor.root_module.addObject(log_obj);
 
     // Zig twin of variable_expand.c: reads/writes the C `config` global via
@@ -986,6 +991,7 @@ pub fn build(b: *std.Build) void {
     });
     cu_mod.addImport("cc", compat_mod);
     const cu_obj = b.addObject(.{ .name = "acwm-common-util", .root_module = cu_mod });
+    if (target.result.cpu.arch == .aarch64) cu_obj.use_llvm = false;
     compositor.root_module.addObject(cu_obj);
 
     // Zig twin of the scene-node payload/hit-test helpers (slice 45).
@@ -2123,6 +2129,7 @@ pub fn build(b: *std.Build) void {
         });
         stub_mod.addImport("cc", compat_mod);
         const stub_obj = b.addObject(.{ .name = "acwm-xdg-output-stub", .root_module = stub_mod });
+        if (target.result.cpu.arch == .aarch64) stub_obj.use_llvm = false;
         unit_tests.root_module.addObject(stub_obj);
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
@@ -2803,6 +2810,8 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
+        // util.zig is the test root and calls @cVaStart. See addZigStub.
+        if (target.result.cpu.arch == .aarch64) unit_tests.use_llvm = false;
         addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "util_stub");
         applyPkgConfig(b, unit_tests, &.{ "libpcre2-8", "wayland-server" });
         const run_tests = b.addRunArtifact(unit_tests);

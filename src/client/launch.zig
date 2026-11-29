@@ -1952,23 +1952,9 @@ pub fn acwm_launch_free_argv(arg_argv: [*c][*c]u8) callconv(.c) void {
 pub fn acwm_launch_exec_image(arg_path: [*c]const u8) callconv(.c) void {
     var path = arg_path;
     _ = &path;
-    var st: struct_stat = struct_stat{
-        .st_dev = 0,
-        .st_ino = 0,
-        .st_nlink = 0,
-        .st_mode = 0,
-        .st_uid = 0,
-        .st_gid = 0,
-        .__pad0 = 0,
-        .st_rdev = 0,
-        .st_size = 0,
-        .st_blksize = 0,
-        .st_blocks = 0,
-        .st_atim = @import("std").mem.zeroes(struct_timespec),
-        .st_mtim = @import("std").mem.zeroes(struct_timespec),
-        .st_ctim = @import("std").mem.zeroes(struct_timespec),
-        .__glibc_reserved = @import("std").mem.zeroes([3]__syscall_slong_t),
-    };
+    // Field-by-field init named glibc's x86_64 padding (__pad0). aarch64's
+    // struct stat does not have that field. Zero the whole value instead.
+    var st: struct_stat = std.mem.zeroes(struct_stat);
     _ = &st;
     if ((@as(__mode_t, @bitCast(@as(c_int, @intFromBool(stat(path, &st) == @as(c_int, 0))))) != 0) and ((st.st_mode & @as(__mode_t, __S_IEXEC)) != 0)) {
         _ = execl(path, path, @as([*c]u8, null));

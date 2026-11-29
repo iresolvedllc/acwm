@@ -1642,7 +1642,13 @@ pub fn client_main(arg_argc: c_int, arg_argv: [*c][*c]u8) c_int {
     if ((argc > @as(c_int, 1)) and ((strcmp(argv[@as(c_int, 1)], "-h") == @as(c_int, 0)) or (strcmp(argv[@as(c_int, 1)], "--help") == @as(c_int, 0)))) return usage();
     _ = signal(SIGINT, greeter_signal);
     _ = signal(SIGTERM, greeter_signal);
-    _ = signal(SIGPIPE, @as(__sighandler_t, @ptrFromInt(@as(usize, @intCast(@as(c_int, 1))))));
+    // SIG_IGN is the integer 1. aarch64 rejects that address for an aligned
+    // function pointer, so the handler type has to be align(1).
+    const SigIgn = ?*align(1) const fn (c_int) callconv(.c) void;
+    const ignore_pipe = struct {
+        extern "c" fn signal(sig: c_int, handler: SigIgn) SigIgn;
+    }.signal;
+    _ = ignore_pipe(SIGPIPE, @ptrFromInt(1));
     _ = memset(@ptrCast(@alignCast(&m)), 0, @sizeOf(@TypeOf(m)));
     m.font = getenv("ACWM_GREETER_FONT");
     if (!(m.font != null) or !(@as(c_int, m.font.*) != 0)) {
