@@ -38,6 +38,28 @@ fn dupe(b: *std.Build, s: []const u8) []const u8 {
     return b.allocator.dupe(u8, s) catch "";
 }
 
+/// Attaches a Zig test stub (tests/<name>.zig) to a test artifact.
+fn addZigStub(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    compat_mod: *std.Build.Module,
+    ffi_mod: *std.Build.Module,
+    unit_tests: *std.Build.Step.Compile,
+    name: []const u8,
+) void {
+    const mod = b.createModule(.{
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .root_source_file = b.path(b.fmt("tests/{s}.zig", .{name})),
+    });
+    mod.addImport("cc", compat_mod);
+    mod.addImport("ffi", ffi_mod);
+    const obj = b.addObject(.{ .name = b.fmt("stub-{s}", .{name}), .root_module = mod });
+    unit_tests.root_module.addObject(obj);
+}
+
 /// Applies pkg-config output (cflags + libs) to a C compile step.
 fn applyPkgConfig(
     b: *std.Build,
@@ -2035,20 +2057,19 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/ext-protocol/xdg_output.zig"),
         });
         test_mod.addImport("cc", compat_mod);
-        test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
-        for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
-            test_mod.addIncludePath(.{ .cwd_relative = dir });
-        }
-        test_mod.addIncludePath(protos.gen_server.getDirectory());
         const xo_opts = b.addOptions();
         xo_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", xo_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/xdg_output_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
+        const stub_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("tests/xdg_output_stub.zig"),
         });
+        stub_mod.addImport("cc", compat_mod);
+        const stub_obj = b.addObject(.{ .name = "acwm-xdg-output-stub", .root_module = stub_mod });
+        unit_tests.root_module.addObject(stub_obj);
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2805,16 +2826,16 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/draw/dim-node.zig"),
         });
         test_mod.addImport("cc", compat_mod);
-        test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
-        for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
-            test_mod.addIncludePath(.{ .cwd_relative = dir });
-        }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/dim_node_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
+        const stub_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("tests/dim_node_stub.zig"),
         });
+        stub_mod.addImport("cc", compat_mod);
+        const stub_obj = b.addObject(.{ .name = "acwm-dim-node-stub", .root_module = stub_mod });
+        unit_tests.root_module.addObject(stub_obj);
         applyPkgConfig(b, unit_tests, &.{ "cairo", "pangocairo" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);

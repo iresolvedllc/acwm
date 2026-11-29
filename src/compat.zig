@@ -844,6 +844,7 @@ pub const strncmp = ffi.strncmp;
 pub const strncpy = ffi.strncpy;
 pub const strstr = ffi.strstr;
 pub const struct_cJSON = ffi.struct_cJSON;
+pub const struct_blur_data = ffi.struct_blur_data;
 pub const struct_clipped_region = ffi.struct_clipped_region;
 pub const struct_dirent = ffi.struct_dirent;
 pub const struct_fx_corner_radii = ffi.struct_fx_corner_radii;
@@ -1458,3 +1459,19 @@ pub const zxdg_output_v1_send_name = ffi.zxdg_output_v1_send_name;
 
 // Present in the current ffi output under a disambiguated name.
 pub const struct_wlr_drm_syncobj_timeline = ffi.struct_wlr_drm_syncobj_timeline_70;
+
+pub const ZXDG_OUTPUT_V1_LOGICAL_POSITION = ffi.ZXDG_OUTPUT_V1_LOGICAL_POSITION;
+pub const ZXDG_OUTPUT_V1_LOGICAL_SIZE = ffi.ZXDG_OUTPUT_V1_LOGICAL_SIZE;
+pub const ZXDG_OUTPUT_V1_DONE = ffi.ZXDG_OUTPUT_V1_DONE;
+pub const ZXDG_OUTPUT_V1_NAME = ffi.ZXDG_OUTPUT_V1_NAME;
+pub const ZXDG_OUTPUT_V1_DESCRIPTION = ffi.ZXDG_OUTPUT_V1_DESCRIPTION;
+
+pub const WL_OUTPUT_DONE = ffi.WL_OUTPUT_DONE;
+
+pub const memset = ffi.memset;
+
+pub const memcmp = ffi.memcmp;
+
+pub const strdup = ffi.strdup;
+
+pub const vsnprintf = ffi.vsnprintf;
