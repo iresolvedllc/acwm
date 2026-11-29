@@ -143,8 +143,10 @@ export fn get_layer_target_geometry(l: *LayerSurface, target_box: *Box) callconv
     const bounds = layerBoundArea(l);
 
     var box = Box{
-        .width = @intCast(state.desired_width),
-        .height = @intCast(state.desired_height),
+        // desired_* are client-controlled uint32_t values; clamp into the
+        // box domain so a hostile layer-shell client cannot overflow it.
+        .width = @intCast(@min(state.desired_width, std.math.maxInt(i32))),
+        .height = @intCast(@min(state.desired_height, std.math.maxInt(i32))),
     };
 
     const both_horiz: u32 = @intCast(c.ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | c.ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
@@ -318,8 +320,11 @@ export fn layer_scene_buffer_apply_effect(buffer: [*c]c.struct_wlr_scene_buffer,
         return;
 
     const surface = scene_surface.*.surface;
-    const surface_width: i32 = @intFromFloat(@as(f64, @floatFromInt(surface.*.current.width)) * buffer_data.width_scale);
-    const surface_height: i32 = @intFromFloat(@as(f64, @floatFromInt(surface.*.current.height)) * buffer_data.height_scale);
+    // lossyCast saturates instead of trapping: a hostile layer client can
+    // drive huge surface dimensions and animation scales, and NaN or
+    // out-of-i32 values must not abort the frame.
+    const surface_width: i32 = std.math.lossyCast(i32, @as(f64, @floatFromInt(surface.*.current.width)) * @as(f64, buffer_data.width_scale));
+    const surface_height: i32 = std.math.lossyCast(i32, @as(f64, @floatFromInt(surface.*.current.height)) * @as(f64, buffer_data.height_scale));
 
     if (surface_height > 0 and surface_width > 0)
         c.wlr_scene_buffer_set_dest_size(buffer, surface_width, surface_height);
@@ -405,9 +410,15 @@ export fn layer_animation_next_tick(l: *LayerSurface) callconv(.c) void {
     if (factor == 1.0) {
         buffer_data.width_scale = 1.0;
         buffer_data.height_scale = 1.0;
-    } else {
+    } else if (l.current.width > 0 and l.current.height > 0) {
         buffer_data.width_scale = @as(f32, @floatFromInt(box.width)) / @as(f32, @floatFromInt(l.current.width));
         buffer_data.height_scale = @as(f32, @floatFromInt(box.height)) / @as(f32, @floatFromInt(l.current.height));
+    } else {
+        // Stretched surfaces (anchor both sides, desired size 0) have a
+        // zero current box: dividing would produce NaN scales that poison
+        // the dest-size cast below, so keep the neutral 1.0 scales.
+        buffer_data.width_scale = 1.0;
+        buffer_data.height_scale = 1.0;
     }
 
     if (openAnimationType(l) == c.ANIM_TYPE_ZOOM) {
