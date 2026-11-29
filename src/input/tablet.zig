@@ -341,6 +341,10 @@ export fn handle_tablet_tool_proximity(listener: [*c]c.struct_wl_listener, data:
         };
         const new_tool = @as(*TabletTool, @ptrCast(@alignCast(raw)));
         new_tool.tool_v2 = c.wlr_tablet_tool_create(c.server.tablet_manager, c.server.seat, wlr_tool);
+        if (new_tool.tool_v2 == null) {
+            c.free(new_tool);
+            return;
+        }
         new_tool.surface_destroy.notify = handle_tablet_tool_surface_destroy;
         new_tool.destroy.notify = handle_tablet_tool_destroy;
         new_tool.set_cursor.notify = handle_tablet_tool_set_cursor;

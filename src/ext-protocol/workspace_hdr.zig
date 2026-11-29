@@ -214,7 +214,9 @@ export fn acwm_ext_workspace_printstatus(m: [*c]Monitor) callconv(.c) void {
             c.wlr_ext_workspace_handle_v1_set_hidden(w.ext_workspace, false);
         } else {
             c.wlr_ext_workspace_handle_v1_set_urgent(w.ext_workspace, false);
-            if (m.*.pertag.*.no_hide[w.tag] == 0)
+            // Tags are clamped to 1..31 at parse time, but this site is a
+            // direct array index on external-driven state: bound it.
+            if (w.tag < c.PERTAG_SLOTS and m.*.pertag.*.no_hide[w.tag] == 0)
                 c.wlr_ext_workspace_handle_v1_set_hidden(w.ext_workspace, true)
             else
                 c.wlr_ext_workspace_handle_v1_set_hidden(w.ext_workspace, false);

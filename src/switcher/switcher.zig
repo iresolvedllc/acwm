@@ -279,7 +279,8 @@ export fn switcher_layout() callconv(.c) void {
         tile.*.row = nrows - 1;
         content_w = @max(content_w, row_w);
     }
-    const rowsw = @as([*c]i32, @ptrCast(@alignCast(c.ecalloc(@intCast(nrows), @sizeOf(i32)))));
+    const rowsw_raw = c.ecalloc(@intCast(nrows), @sizeOf(i32)) orelse return;
+    const rowsw = @as([*c]i32, @ptrCast(@alignCast(rowsw_raw)));
     i = 0;
     while (i < switcher_state.count) : (i += 1) {
         const tile = switcher_state.tiles[@intCast(i)];
@@ -426,7 +427,10 @@ export fn switcher_open(scope: i32, dir: i32) callconv(.c) void {
         switcher_state.tile_h = @max(switcher_state.tile_h, h);
     }
     switcher_state.tree = c.wlr_scene_tree_create(c.server.layers[c.LyrSpecialOverlay]);
-    switcher_state.bg = c.wlr_scene_rect_create(switcher_state.tree, 1, 1, &switcher_panel_color);
+    switcher_state.bg = if (switcher_state.tree != null)
+        c.wlr_scene_rect_create(switcher_state.tree, 1, 1, &switcher_panel_color)
+    else
+        null;
     switcher_state.tiles = @ptrCast(@alignCast(c.ecalloc(@intCast(n), @sizeOf([*c]Tile))));
     pos = c.server.focus_stack.next;
     while (pos != fhead) : (pos = pos.*.next) {

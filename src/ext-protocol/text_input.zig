@@ -370,10 +370,12 @@ export fn handle_text_input_destroy(listener: [*c]c.struct_wl_listener, data: ?*
 export fn handle_new_text_input(listener: [*c]c.struct_wl_listener, data: ?*anyopaque) callconv(.c) void {
     const relay = relayFromListener(listener, "new_text_input");
     const wlr_text_input = @as([*c]c.struct_wlr_text_input_v3, @ptrCast(@alignCast(data.?)));
-    const raw = c.ecalloc(1, @sizeOf(TextInput)) orelse return;
-    const ti = @as(*TextInput, @ptrCast(@alignCast(raw)));
+    // Seat check before allocating: a mismatched input method would leak
+    // the allocation it made above.
     if (c.server.seat != wlr_text_input.*.seat)
         return;
+    const raw = c.ecalloc(1, @sizeOf(TextInput)) orelse return;
+    const ti = @as(*TextInput, @ptrCast(@alignCast(raw)));
     ti.input = wlr_text_input;
     ti.relay = relay;
     c.wl_list_insert(&relay.*.text_inputs, &ti.link);
@@ -411,6 +413,10 @@ export fn acwm_im_relay_create() callconv(.c) [*c]Relay {
 export fn acwm_im_relay_finish(relay: [*c]Relay) callconv(.c) void {
     c.wl_list_remove(&relay.*.new_text_input.link);
     c.wl_list_remove(&relay.*.new_input_method.link);
+    // If a focused surface outlives the relay teardown, the attached
+    // destroy listener would fire into the freed relay.
+    if (relay.*.focused_surface != null)
+        c.wl_list_remove(&relay.*.focused_surface_destroy.link);
     c.free(relay);
 }
 
