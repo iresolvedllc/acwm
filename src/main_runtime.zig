@@ -92,6 +92,11 @@ export fn handle_signal(signo: i32) callconv(.c) void {
     if (signo == c.SIGCHLD) {
         while (waitpid(-1, null, c.WNOHANG) > 0) {}
     } else if (signo == c.SIGINT or signo == c.SIGTERM) {
+        // quit() is not strictly async-signal-safe, but this mirrors the
+        // dwl/mangowc lineage: the handler runs once before teardown and
+        // the alternative (self-pipe wake) would defer the exit past
+        // wl_display_run's select loop. If quit() grows free/complex
+        // logic, revisit with an event-loop wake instead.
         _ = quit(null);
     }
 }

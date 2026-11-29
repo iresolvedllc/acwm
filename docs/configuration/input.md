@@ -124,7 +124,7 @@ currently has focus). To pin a specific touch device to a fixed output, use the
   - `1` — Button areas: use software-defined areas on the trackpad to generate button events.
   - `2` — Clickfinger: the number of fingers determines which button is pressed.
 
-- `mouse_accel_profile` or `trackpad_scroll_profile` values:
+- `mouse_accel_profile` or `trackpad_accel_profile` values:
   - `0` — No acceleration.
   - `1` — Flat: no dynamic acceleration. Pointer speed = original input speed × (1 + `mouse_accel_speed`).
   - `2` — Adaptive: slow movement results in less acceleration, fast movement results in more.

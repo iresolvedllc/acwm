@@ -133,7 +133,7 @@ The Zig build is the only build system; meson has been removed and the nix
 package builds with `zig build`. The first-party model now lives in native
 Zig (`src/core/types.zig` + `src/core/functions.zig`); the compositor's
 C-translation unit is third-party only (`src/ffi_headers.zig`).
-Every first-party header is deleted and all 77 test stubs are Zig.
+Every first-party header is deleted and all 79 test stubs are Zig.
 There is no first-party C left: `acwm-msg`, `acwm-nag`, `acwm-launch`,
 `acwm-portal` and `acwm-greeter` are Zig (`src/client/`). The portal uses
 zig-wayland; the other clients use the libwayland client API through

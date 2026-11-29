@@ -450,6 +450,11 @@ fn makeVtable() [4]Vtable {
     vt[0].type = 60; // _SD_BUS_VTABLE_START
     vt[0].x.start = .{
         .element_size = @sizeOf(Vtable),
+        // _SD_BUS_VTABLE_PARAM_NAMES: verified against systemd's
+        // bus-introspect.c (v257/v262) — a method with names = null goes
+        // through strempty(NULL) and emits unnamed args; it never
+        // dereferences null. Do not add methods with names without
+        // also checking the linked systemd's vtable layout.
         .features = 1, // _SD_BUS_VTABLE_PARAM_NAMES
         .format_ref = &c.sd_bus_object_vtable_format,
     };
