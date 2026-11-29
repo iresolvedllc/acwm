@@ -674,3 +674,8 @@ pub export const zxdg_output_manager_v1_interface: struct_wl_interface = struct_
     .event_count = 0,
     .events = null,
 };
+
+export fn acwm_error_untagged(verbosity: c_uint, fmt: [*c]const u8, ...) callconv(.c) void {
+    _ = verbosity;
+    _ = fmt;
+}

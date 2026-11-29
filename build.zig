@@ -1751,10 +1751,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/config/value_parse.zig"),
         });
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/value_parse_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "value_parse_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -1772,10 +1769,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/variable_expand_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "variable_expand_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -1788,10 +1782,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_bar_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_bar_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -1810,10 +1801,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_bind_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_bind_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -1832,10 +1820,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/xwayland_primary_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE", "-DXWAYLAND" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "xwayland_primary_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -1859,10 +1844,7 @@ pub fn build(b: *std.Build) void {
         aca_test_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", aca_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/animation_client_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE", "-DXWAYLAND" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "animation_client_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -1883,10 +1865,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_overview_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_overview_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -1963,10 +1942,7 @@ pub fn build(b: *std.Build) void {
         ov_test_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", ov_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/overview_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "overview_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2040,10 +2016,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/text_input_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "text_input_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2089,10 +2062,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/workspace_hdr_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "workspace_hdr_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "pixman-1" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2112,10 +2082,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/ext_small_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "ext_small_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2164,10 +2131,7 @@ pub fn build(b: *std.Build) void {
         pc_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", pc_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/pointer_constraints_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "pointer_constraints_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "pixman-1" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2190,10 +2154,7 @@ pub fn build(b: *std.Build) void {
         kb_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", kb_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/keyboard_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "keyboard_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xkbcommon" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2213,10 +2174,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/trackpad_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "trackpad_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2265,10 +2223,7 @@ pub fn build(b: *std.Build) void {
         tch_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", tch_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/touch_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "touch_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2311,10 +2266,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_group_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_group_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2337,10 +2289,7 @@ pub fn build(b: *std.Build) void {
         cxw_test_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", cxw_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_xwayland_stub.c"),
-            .flags = &.{ "-DXWAYLAND", "-I." },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_xwayland_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2360,10 +2309,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_transition_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_transition_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2409,10 +2355,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_lifecycle_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_lifecycle_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2435,10 +2378,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_init_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_init_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2458,10 +2398,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_rules_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_rules_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2481,10 +2418,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_lookup_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_lookup_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2507,10 +2441,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_state_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_state_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2533,10 +2464,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_basic_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_basic_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2556,10 +2484,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/monitor_new_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "monitor_new_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2582,10 +2507,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/monitor_ops_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "monitor_ops_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2605,10 +2527,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/monitor_lifecycle_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "monitor_lifecycle_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2628,10 +2547,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/monitor_output_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "monitor_output_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2651,10 +2567,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/monitor_query_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "monitor_query_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2697,10 +2610,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/animation_layer_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "animation_layer_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2765,10 +2675,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/tab_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "tab_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2787,10 +2694,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/animation_common_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "animation_common_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2810,10 +2714,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/animation_tag_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "animation_tag_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2855,10 +2756,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/scene_node_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "scene_node_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2878,10 +2776,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/util_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "util_stub");
         applyPkgConfig(b, unit_tests, &.{ "libpcre2-8", "wayland-server" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2923,10 +2818,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_tail_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_tail_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2946,10 +2838,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_view_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_view_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2969,10 +2858,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_move_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_move_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3036,10 +2922,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_tagview_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_tagview_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3058,10 +2941,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/text_node_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "text_node_stub");
         applyPkgConfig(b, unit_tests, &.{ "cairo", "pangocairo" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3081,10 +2961,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/toml_parse_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "toml_parse_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3125,10 +3002,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_arrange_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_arrange_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3147,10 +3021,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_scroll_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_scroll_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3169,10 +3040,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_vertical_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_vertical_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3213,10 +3081,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_vertical_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_vertical_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3236,14 +3101,8 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/ipc_watch_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/ipc_server_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "ipc_watch_stub");
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "ipc_server_stub");
         unit_tests.root_module.addObject(ib_obj);
         unit_tests.root_module.addObject(iw_obj);
         applyPkgConfig(b, unit_tests, &.{ "libcjson", "wlroots-0.20", "libinput", "wayland-server", "pixman-1" });
@@ -3265,10 +3124,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/ipc_watch_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "ipc_watch_stub");
         unit_tests.root_module.addObject(ib_obj); // builder implementations
         applyPkgConfig(b, unit_tests, &.{"libcjson"});
         const run_tests = b.addRunArtifact(unit_tests);
@@ -3289,10 +3145,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/ipc_builders_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "ipc_builders_stub");
         applyPkgConfig(b, unit_tests, &.{"libcjson"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -3312,10 +3165,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/watcher_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "watcher_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3334,10 +3184,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/reapply_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "reapply_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3356,10 +3203,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/cleanup_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "cleanup_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3378,10 +3222,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/load_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "load_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3400,10 +3241,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/binding_parse_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "binding_parse_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3422,10 +3260,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/error_nag_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "error_nag_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3444,10 +3279,7 @@ pub fn build(b: *std.Build) void {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_defaults_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_defaults_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3461,10 +3293,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_directives_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_directives_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3478,10 +3307,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_monitor_rule_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_monitor_rule_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3512,10 +3338,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_rules_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_rules_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3529,10 +3352,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_monitor_rule_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_monitor_rule_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3546,10 +3366,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_array_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_array_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3563,10 +3380,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_bar_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_bar_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3620,10 +3434,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_animation_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_animation_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3650,10 +3461,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_bar_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_bar_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3705,10 +3513,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/conflict_check_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "conflict_check_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
