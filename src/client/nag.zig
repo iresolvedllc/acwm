@@ -881,6 +881,11 @@ pub fn nag_run_action(arg_button: [*c]struct_nag_button) callconv(.c) void {
             }
             var f: ?*FILE = fdopen(fd, "w");
             _ = &f;
+            if (f == null) {
+                _ = close(fd);
+                _ = execlp("sh", "sh", @constCast("-c"), button.*.action, @as([*c]u8, null));
+                _exit(EXIT_FAILURE);
+            }
             _ = fprintf(f, "#!/bin/sh\nrm -f %s\n%s\n", @as([*c]u8, @ptrCast(@alignCast(&script))), button.*.action);
             _ = fchmod(fd, @bitCast(@as(c_int, (__S_IREAD | __S_IWRITE) | __S_IEXEC)));
             _ = fclose(f);
@@ -1995,7 +2000,8 @@ pub fn nag_registry_global(arg_data: ?*anyopaque, arg_registry: ?*struct_wl_regi
         nag.shm = @ptrCast(@alignCast(wl_registry_bind(registry, name, &wl_shm_interface, 1)));
     } else if (strcmp(interface, wl_seat_interface.name) == @as(c_int, 0)) {
         nag.seat = @ptrCast(@alignCast(wl_registry_bind(registry, name, &wl_seat_interface, 5)));
-        _ = wl_seat_add_listener(nag.seat, &seat_listener, null);
+        if (nag.seat != null)
+            _ = wl_seat_add_listener(nag.seat, &seat_listener, null);
     } else if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == @as(c_int, 0)) {
         nag.layer_shell = @ptrCast(@alignCast(wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, 4)));
     } else if (strcmp(interface, wl_output_interface.name) == @as(c_int, 0)) {
@@ -2005,7 +2011,9 @@ pub fn nag_registry_global(arg_data: ?*anyopaque, arg_registry: ?*struct_wl_regi
         if (!(output != null)) return;
         output.*.global_name = name;
         output.*.wl_output = @ptrCast(@alignCast(wl_registry_bind(registry, name, &wl_output_interface, 4)));
-        _ = wl_output_add_listener(output.*.wl_output, &output_listener, @ptrCast(@alignCast(output)));
+        // wl_proxy_add_listener aborts on a null proxy (OOM-only).
+        if (output.*.wl_output != null)
+            _ = wl_output_add_listener(output.*.wl_output, &output_listener, @ptrCast(@alignCast(output)));
         wl_list_insert(nag.outputs.prev, &output.*.link);
     }
 }

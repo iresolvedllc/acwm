@@ -2027,6 +2027,10 @@ pub fn acwm_launch_exec_terminal(arg_argv: [*c][*c]u8, arg_desktop_path: [*c]con
             }
             args[argc +% @as(usize, 2)] = null;
             _ = execvp(term, args);
+            // execvp only returns on failure; the child continues to the
+            // next candidate, so the argv we built (plus its strdups)
+            // would otherwise leak per candidate.
+            acwm_launch_free_argv(args);
         }
     }
     _ = execvp(argv[@as(c_int, 0)], argv);
@@ -3062,7 +3066,8 @@ pub fn acwm_launch_registry_global(arg_data: ?*anyopaque, arg_registry: ?*struct
         m.layer_shell = @ptrCast(@alignCast(wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, if (version > @as(u32, 4)) @as(u32, 4) else version)));
     } else if (strcmp(interface, zwlr_foreign_toplevel_manager_v1_interface.name) == @as(c_int, 0)) {
         m.foreign_manager = @ptrCast(@alignCast(wl_registry_bind(registry, name, &zwlr_foreign_toplevel_manager_v1_interface, if (version > @as(u32, 3)) @as(u32, 3) else version)));
-        _ = zwlr_foreign_toplevel_manager_v1_add_listener(m.foreign_manager, &toplevel_manager_listener, null);
+        if (m.foreign_manager != null)
+            _ = zwlr_foreign_toplevel_manager_v1_add_listener(m.foreign_manager, &toplevel_manager_listener, null);
     } else if (strcmp(interface, wl_output_interface.name) == @as(c_int, 0)) {
         var output: [*c]struct_acwm_launch_output = undefined;
         output = @ptrCast(@alignCast(calloc(1, @sizeOf(@TypeOf(output.*)))));
@@ -3070,7 +3075,10 @@ pub fn acwm_launch_registry_global(arg_data: ?*anyopaque, arg_registry: ?*struct
         if (!(output != null)) return;
         output.*.global_name = name;
         output.*.wl_output = @ptrCast(@alignCast(wl_registry_bind(registry, name, &wl_output_interface, if (version > @as(u32, 4)) @as(u32, 4) else version)));
-        _ = wl_output_add_listener(output.*.wl_output, &output_listener, @ptrCast(@alignCast(output)));
+        // wl_proxy_add_listener aborts on a null proxy (OOM-only, but the
+        // output is still tracked, so keep the entry consistent).
+        if (output.*.wl_output != null)
+            _ = wl_output_add_listener(output.*.wl_output, &output_listener, @ptrCast(@alignCast(output)));
         wl_list_insert(m.outputs.prev, &output.*.link);
     }
 }

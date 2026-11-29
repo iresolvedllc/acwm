@@ -1594,7 +1594,8 @@ pub fn registry_handle_global(arg_data: ?*anyopaque, arg_reg: ?*struct_wl_regist
         m.layer_shell = @ptrCast(@alignCast(wl_registry_bind(reg, name, &zwlr_layer_shell_v1_interface, if (version < @as(u32, 4)) version else @as(u32, 4))));
     } else if (strcmp(interface, wl_seat_interface.name) == @as(c_int, 0)) {
         m.seat = @ptrCast(@alignCast(wl_registry_bind(reg, name, &wl_seat_interface, if (version < @as(u32, 7)) version else @as(u32, 7))));
-        _ = wl_seat_add_listener(m.seat, &seat_listener, null);
+        if (m.seat != null)
+            _ = wl_seat_add_listener(m.seat, &seat_listener, null);
     } else if (strcmp(interface, wl_output_interface.name) == @as(c_int, 0)) {
         var o: [*c]struct_greeter_output = undefined;
         o = @ptrCast(@alignCast(calloc(1, @sizeOf(@TypeOf(o.*)))));
@@ -1602,7 +1603,9 @@ pub fn registry_handle_global(arg_data: ?*anyopaque, arg_reg: ?*struct_wl_regist
         if (!(o != null)) return;
         o.*.global_name = name;
         o.*.wl_output = @ptrCast(@alignCast(wl_registry_bind(reg, name, &wl_output_interface, if (version < @as(u32, 2)) version else @as(u32, 2))));
-        _ = wl_output_add_listener(o.*.wl_output, &output_listener, @ptrCast(@alignCast(o)));
+        // wl_proxy_add_listener aborts on a null proxy (OOM-only).
+        if (o.*.wl_output != null)
+            _ = wl_output_add_listener(o.*.wl_output, &output_listener, @ptrCast(@alignCast(o)));
         wl_list_insert(&m.outputs, &o.*.link);
     }
 }
