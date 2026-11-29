@@ -155,3 +155,11 @@ xbps-query -R --property=run_depends acwm
 CI builds the compositor and runs the Zig test suite on Depot runners for
 both architectures. Release packaging runs on the same two architectures;
 RPM and Void packages are built inside their target distribution containers.
+
+## Package signing
+
+A human provisions the release signing key on a clean machine with
+`packaging/release/provision-signing-key.sh`. The master key stays in
+1Password. GitHub Actions receives only the signing subkey and its
+passphrase. See `packaging/release/SIGNING.md`. The release workflow does
+not sign artifacts yet.
