@@ -340,6 +340,11 @@ fn buildAllDevices() ?*c.struct_cJSON {
             }
         }
         if (gi < 0) {
+            // The report buffer is a fixed array of 64 groups; devices
+            // beyond that (e.g. dozens of virtual keyboards) must not
+            // index past it, so stop grouping and skip the extras.
+            if (group_count >= @as(c_int, groups.len))
+                continue;
             gi = group_count;
             group_count += 1;
             const g = &groups[@intCast(gi)];
@@ -427,7 +432,8 @@ fn dispatchCommand(client_fd: c_int, cmd_raw: [*:0]const u8) void {
             var end: ?[*:0]u8 = null;
             const id = strtol(ptr + 7, &end, 10);
             const end_ptr = end orelse ptr + 7;
-            if (id > 0 and @intFromPtr(end_ptr) > @intFromPtr(ptr + 7) and
+            if (id > 0 and id <= std.math.maxInt(c_int) and
+                @intFromPtr(end_ptr) > @intFromPtr(ptr + 7) and
                 (end_ptr[0] == 0 or end_ptr[0] == ','))
             {
                 client_id = @intCast(id);
