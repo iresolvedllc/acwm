@@ -406,7 +406,8 @@ test "sanitize_string keeps an all-unprintable token empty" {
     try testing.expectEqual(@as(usize, 0), std.mem.len(cleaned));
 }
 
-test "trim_whitespace" {    const a = cstr("  hello world  ");
+test "trim_whitespace" {
+    const a = cstr("  hello world  ");
     defer testing.allocator.free(a);
     trim_whitespace(a);
     try testing.expectEqualStrings("hello world", std.mem.sliceTo(a, 0));

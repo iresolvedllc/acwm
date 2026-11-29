@@ -880,7 +880,7 @@ pub fn greetd_handle_auth_response(arg_resp: [*c]cJSON) callconv(.c) c_int {
     // The caller owns arg_resp (deleted after this returns); follow-up
     // replies exchanged inside the loop are owned here and freed before
     // every exit.
-    var resp = arg_resp;
+    const resp = arg_resp;
     var reply: [*c]cJSON = null;
     var rounds: c_int = 0;
     while (true) {
