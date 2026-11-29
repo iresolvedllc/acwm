@@ -308,6 +308,12 @@ export fn toggle_hotarea(x_root: i32, y_root: i32) callconv(.c) void {
         return;
     if (c.server.grab_client != null)
         return;
+    // Runs on every cursor motion: skip everything while disabled, and
+    // keep the corner math inside the u32 domain (a monitor smaller than
+    // the hotarea would otherwise wrap a negative offset into a cast
+    // trap).
+    if (c.config.enable_hotarea == 0)
+        return;
 
     const m = c.server.selected_monitor;
     if (c.config.hotarea_disable_on_fullscreen == 1) {
@@ -322,20 +328,20 @@ export fn toggle_hotarea(x_root: i32, y_root: i32) callconv(.c) void {
     var hy: u32 = 0;
     switch (c.config.hotarea_corner) {
         c.BOTTOM_RIGHT => {
-            hx = @intCast(m.*.m.x + m.*.m.width - c.config.hotarea_size);
-            hy = @intCast(m.*.m.y + m.*.m.height - c.config.hotarea_size);
+            hx = @intCast(@max(0, m.*.m.x + m.*.m.width - c.config.hotarea_size));
+            hy = @intCast(@max(0, m.*.m.y + m.*.m.height - c.config.hotarea_size));
         },
         c.TOP_LEFT => {
-            hx = @intCast(m.*.m.x + c.config.hotarea_size);
-            hy = @intCast(m.*.m.y + c.config.hotarea_size);
+            hx = @intCast(@max(0, m.*.m.x + c.config.hotarea_size));
+            hy = @intCast(@max(0, m.*.m.y + c.config.hotarea_size));
         },
         c.TOP_RIGHT => {
-            hx = @intCast(m.*.m.x + m.*.m.width - c.config.hotarea_size);
-            hy = @intCast(m.*.m.y + c.config.hotarea_size);
+            hx = @intCast(@max(0, m.*.m.x + m.*.m.width - c.config.hotarea_size));
+            hy = @intCast(@max(0, m.*.m.y + c.config.hotarea_size));
         },
         else => {
-            hx = @intCast(m.*.m.x + c.config.hotarea_size);
-            hy = @intCast(m.*.m.y + m.*.m.height - c.config.hotarea_size);
+            hx = @intCast(@max(0, m.*.m.x + c.config.hotarea_size));
+            hy = @intCast(@max(0, m.*.m.y + m.*.m.height - c.config.hotarea_size));
         },
     }
 
@@ -387,16 +393,18 @@ export fn handle_cursor_axis(listener: [*c]c.struct_wl_listener, data: ?*anyopaq
             (a.dir == c.ALLDIR or adir == a.dir) and a.func != null)
         {
             keyboard_cancel_pending_release_bind();
-            const timed = @as(i64, @intCast(event.*.time_msec)) - c.server.axis_apply_time >
-                @as(i64, @intCast(c.config.axis_bind_apply_timeout));
+            // Elapsed time across the wrapping u32 monotonic clock: plain
+            // subtraction and casts trapped past ~24.8 days of uptime.
+            const elapsed: u32 = event.*.time_msec -% c.server.axis_apply_time;
+            const timed = @as(i64, elapsed) > @as(i64, c.config.axis_bind_apply_timeout);
             if (timed or @as(f64, @floatFromInt(c.server.axis_apply_dir)) * event.*.delta < 0) {
                 _ = a.func.?(&a.arg);
-                c.server.axis_apply_time = @intCast(event.*.time_msec);
+                c.server.axis_apply_time = event.*.time_msec;
                 c.server.axis_apply_dir = if (event.*.delta > 0) 1 else -1;
                 return;
             } else {
                 c.server.axis_apply_dir = if (event.*.delta > 0) 1 else -1;
-                c.server.axis_apply_time = @intCast(event.*.time_msec);
+                c.server.axis_apply_time = event.*.time_msec;
                 return;
             }
         }
@@ -1112,5 +1120,13 @@ test "absolute motion and hotarea route through the compositor" {
     try testing.expectEqual(@as(c_int, 1), stub_toggle_overview_calls);
     try testing.expectEqual(@as(i32, 1), m.is_in_hotarea);
     toggle_hotarea(5, 500);
+    try testing.expectEqual(@as(i32, 0), m.is_in_hotarea);
+
+    // Crash regression: a monitor smaller than the hotarea makes the
+    // corner offsets negative; the clamp must keep them inside the u32
+    // domain instead of trapping on the cast.
+    m.m = .{ .x = 0, .y = 0, .width = 5, .height = 5 };
+    m.is_in_hotarea = 0;
+    toggle_hotarea(0, 0);
     try testing.expectEqual(@as(i32, 0), m.is_in_hotarea);
 }
