@@ -1,6 +1,11 @@
 .{
     .name = .acwm,
     .version = "0.1.0",
+    .dependencies = .{
+        .wayland = .{
+            .path = "vendor/zig-wayland",
+        },
+    },
     .fingerprint = 0xbb32c8d72d17f174,
     .minimum_zig_version = "0.17.0",
     .paths = .{""},

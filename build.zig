@@ -1,6 +1,8 @@
 const std = @import("std");
 const Io = std.Io;
 const ffi_headers = @import("src/ffi_headers.zig");
+const wayland_pkg = @import("wayland");
+const WaylandScanner = wayland_pkg.Scanner;
 
 const common_cflags = [_][]const u8{
     "-U_FORTIFY_SOURCE",
@@ -261,6 +263,112 @@ pub fn build(b: *std.Build) void {
     });
     compat_mod.addImport("ffi", c_mod);
 
+    // Client-side generated protocol bindings for the translated C client
+    // ports (nag/greeter/launch). The Zig-wayland scanner is used by the
+    // native clients; these headers/private-code serve the C-API ports.
+    var client_protos = Protos{
+        .b = b,
+        .gen_server = b.addWriteFiles(),
+        .gen_client = b.addWriteFiles(),
+        .server_headers = blk: {
+            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            m.* = std.StringHashMap(void).init(b.allocator);
+            break :blk m;
+        },
+        .client_headers = blk: {
+            const m = b.allocator.create(std.StringHashMap(void)) catch unreachable;
+            m.* = std.StringHashMap(void).init(b.allocator);
+            break :blk m;
+        },
+    };
+    const layer_client_c = client_protos.gen(
+        "protocols/wlr-layer-shell-unstable-v1.xml",
+        "wlr-layer-shell-unstable-v1",
+        false,
+        true,
+        "wlr-layer-shell-unstable-v1-client-protocol.h",
+    );
+    const xdg_client_c = client_protos.gen(
+        b.fmt("{s}/stable/xdg-shell/xdg-shell.xml", .{wl_protocol_dir}),
+        "xdg-shell",
+        false,
+        true,
+        "xdg-shell-client-protocol.h",
+    );
+    const ftl_client_c = client_protos.gen(
+        "protocols/wlr-foreign-toplevel-management-unstable-v1.xml",
+        "wlr-foreign-toplevel-management-unstable-v1",
+        false,
+        true,
+        "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h",
+    );
+
+    // ------------------------------------------------------------------
+    // Zig Wayland client bindings (companion clients)
+    // ------------------------------------------------------------------
+    const scanner = WaylandScanner.create(b, .{});
+    const wayland_client_mod = b.createModule(.{
+        .root_source_file = scanner.result,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    scanner.addSystemProtocol("stable/xdg-shell/xdg-shell.xml");
+    scanner.addCustomProtocol(b.path("protocols/wlr-layer-shell-unstable-v1.xml"));
+    scanner.addCustomProtocol(b.path("protocols/wlr-foreign-toplevel-management-unstable-v1.xml"));
+    scanner.addCustomProtocol(b.path("protocols/wlr-screencopy-unstable-v1.xml"));
+    scanner.generate("wl_compositor", 5);
+    scanner.generate("wl_shm", 1);
+    scanner.generate("wl_seat", 5);
+    scanner.generate("wl_output", 4);
+    scanner.generate("wl_subcompositor", 1);
+    scanner.generate("zwlr_layer_shell_v1", 4);
+    scanner.generate("zwlr_foreign_toplevel_manager_v1", 3);
+    scanner.generate("zwlr_screencopy_manager_v1", 3);
+
+    // Third-party client libraries (pango/cairo/gdk-pixbuf/sd-bus/xkb).
+    const client_ffi_header = b.addWriteFiles().add("client_ffi.h", b.fmt("{s}{s}{s}", .{
+        "#define _GNU_SOURCE 1\n",
+        if (tray) "#include <systemd/sd-bus.h>\n" else "",
+        \\#include <errno.h>
+        \\#include <fcntl.h>
+        \\#include <poll.h>
+        \\#include <stdio.h>
+        \\#include <stdlib.h>
+        \\#include <string.h>
+        \\#include <sys/mman.h>
+        \\#include <sys/socket.h>
+        \\#include <sys/stat.h>
+        \\#include <sys/types.h>
+        \\#include <sys/un.h>
+        \\#include <time.h>
+        \\#include <unistd.h>
+        \\#include <wayland-client.h>
+        \\#include "wlr-layer-shell-unstable-v1-client-protocol.h"
+        \\#include "xdg-shell-client-protocol.h"
+        \\#include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
+        \\#include <cairo/cairo.h>
+        \\#include <pango/pangocairo.h>
+        \\#include <gdk-pixbuf/gdk-pixbuf.h>
+        \\#include <xkbcommon/xkbcommon.h>
+        \\#include <xkbcommon/xkbcommon-names.h>
+        \\#include <cjson/cJSON.h>
+    }));
+    const client_ffi_unit = b.addTranslateC(.{
+        .root_source_file = client_ffi_header,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    for (pkgIncludes(b, &.{ "pangocairo", "cairo", "gdk-pixbuf-2.0", "xkbcommon", "libcjson", "wayland-client" })) |dir| {
+        client_ffi_unit.addIncludePath(.{ .cwd_relative = dir });
+    }
+    if (tray) {
+        for (pkgIncludes(b, &.{"libsystemd"})) |dir| client_ffi_unit.addIncludePath(.{ .cwd_relative = dir });
+    }
+    client_ffi_unit.addIncludePath(client_protos.gen_client.getDirectory());
+    const client_ffi_mod = client_ffi_unit.createModule();
+
     const server_protos = [_][]const u8{
         "xdg-shell",
         "pointer-constraints-unstable-v1",
@@ -304,43 +412,28 @@ pub fn build(b: *std.Build) void {
     if (xwayland) compositor.root_module.addCMacro("XWAYLAND", "1");
     if (tray) compositor.root_module.addCMacro("HAVE_TRAY", "1");
 
-    var src_files: std.ArrayList([]const u8) = .empty;
+    // Native Zig replacements for the last compositor C glue.
     {
-        // same trick as the meson build: shell out to find(1) so new files
-        // under src/ are picked up without editing this file
-        const find_out = capture(b, &.{ "find", "src", "-name", "*.c" }) orelse "";
-        var it = std.mem.tokenizeAny(u8, find_out, "\n");
-        while (it.next()) |p| {
-            if (p.len == 0)
-                continue;
-            // Phase 4 strangler boundary: src/config/value_parse.c is
-            // replaced by its Zig twin (src/config/value_parse.zig), which
-            // is attached as an object below. Same for
-            // src/config/variable_expand.c.
-            if (std.mem.eql(u8, p, "src/config/value_parse.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/variable_expand.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/conflict_check.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/error_nag.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/binding_parse.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/load.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/cleanup.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/reapply.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/config/watcher.c"))
-                continue;
-            if (std.mem.eql(u8, p, "src/main.c"))
-                continue;
-            src_files.append(b.allocator, dupe(b, p)) catch {};
-        }
+        const sig_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("src/common/sig_ign.zig"),
+        });
+        const sig_obj = b.addObject(.{ .name = "acwm-sig-ign", .root_module = sig_mod });
+        compositor.root_module.addObject(sig_obj);
     }
-    compositor.root_module.addCSourceFiles(.{ .root = b.path("."), .files = src_files.items, .flags = cflags(b, &.{"-DACWM_ZIG_TRAY"}) });
+    if (tray) {
+        const tvt_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("src/bar/tray_vtable.zig"),
+        });
+        tvt_mod.addImport("cc", compat_mod);
+        const tvt_obj = b.addObject(.{ .name = "acwm-tray-vtable", .root_module = tvt_mod });
+        compositor.root_module.addObject(tvt_obj);
+    }
 
     // Zig twin of value_parse.c: exports the same C symbols, so the rest of
     // the C tree calls it unchanged.
@@ -1609,11 +1702,6 @@ pub fn build(b: *std.Build) void {
     // ------------------------------------------------------------------
     // companions
     // ------------------------------------------------------------------
-    const layer_xml = "protocols/wlr-layer-shell-unstable-v1.xml";
-    const xdg_xml = b.fmt("{s}/stable/xdg-shell/xdg-shell.xml", .{wl_protocol_dir});
-    const ftl_xml = "protocols/wlr-foreign-toplevel-management-unstable-v1.xml";
-    const screencopy_xml = "protocols/wlr-screencopy-unstable-v1.xml";
-
     // acwm-msg — native Zig Unix-socket client. No Wayland, no wlroots.
     const msg = b.addExecutable(.{
         .name = "acwm-msg",
@@ -1626,65 +1714,83 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(msg);
 
-    // acwm-nag — layer-shell notification client
-    const nag = cExe(b, target, optimize, "acwm-nag");
-    nag.root_module.addIncludePath(b.path("."));
-    nag.root_module.addCSourceFiles(.{
-        .root = b.path("."),
-        .files = &.{"acwm-nag/acwm-nag.c"},
-        .flags = cflags(b, &.{}),
-    });
+    // acwm-nag — native Zig layer-shell notification client (C Wayland API).
     {
-        const c1 = protos.gen(layer_xml, "wlr-layer-shell-unstable-v1", false, true, "wlr-layer-shell-unstable-v1-client-protocol.h");
-        nag.root_module.addCSourceFile(.{ .file = c1, .flags = &.{} });
-        const c2 = protos.gen(xdg_xml, "xdg-shell", false, true, "");
-        nag.root_module.addCSourceFile(.{ .file = c2, .flags = &.{} });
-    }
-    nag.root_module.addIncludePath(protos.gen_client.getDirectory());
-    applyPkgConfig(b, nag, &.{ "wayland-client", "pangocairo" });
-    b.installArtifact(nag);
-
-    // acwm-launch — app launcher client
-    const launch = cExe(b, target, optimize, "acwm-launch");
-    launch.root_module.addIncludePath(b.path("."));
-    launch.root_module.addCSourceFiles(.{
-        .root = b.path("."),
-        .files = &.{"acwm-launch/acwm-launch.c"},
-        .flags = cflags(b, &.{}),
-    });
-    {
-        const c1 = protos.gen(layer_xml, "wlr-layer-shell-unstable-v1", false, true, "acwm-launch-layer-shell-client-protocol.h");
-        launch.root_module.addCSourceFile(.{ .file = c1, .flags = &.{} });
-        const c2 = protos.gen(xdg_xml, "xdg-shell", false, true, "acwm-launch-xdg-shell-client-protocol.h");
-        launch.root_module.addCSourceFile(.{ .file = c2, .flags = &.{} });
-        const c3 = protos.gen(ftl_xml, "wlr-foreign-toplevel-management-unstable-v1", false, true, "acwm-launch-foreign-toplevel-client-protocol.h");
-        launch.root_module.addCSourceFile(.{ .file = c3, .flags = &.{} });
-    }
-    launch.root_module.addIncludePath(protos.gen_client.getDirectory());
-    applyPkgConfig(b, launch, &.{ "wayland-client", "pangocairo", "cairo", "xkbcommon", "gdk-pixbuf-2.0" });
-    b.installArtifact(launch);
-
-    // acwm-portal — screenshot portal backend (requires libsystemd)
-    if (tray) {
-        const portal = cExe(b, target, optimize, "acwm-portal");
-        portal.root_module.addIncludePath(b.path("."));
-        portal.root_module.addCMacro("_GNU_SOURCE", "1");
-        portal.root_module.addCSourceFiles(.{
-            .root = b.path("."),
-            .files = &.{"acwm-portal/acwm-portal.c"},
-            .flags = cflags(b, &.{}),
+        const nag = b.addExecutable(.{
+            .name = "acwm-nag",
+            .root_module = b.createModule(.{
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .root_source_file = b.path("src/client/nag.zig"),
+            }),
         });
-        {
-            const c = protos.gen(screencopy_xml, "wlr-screencopy-unstable-v1", false, true, "");
-            portal.root_module.addCSourceFile(.{ .file = c, .flags = &.{} });
-        }
-        portal.root_module.addIncludePath(protos.gen_client.getDirectory());
-        applyPkgConfig(b, portal, &.{ "wayland-client", "libcjson", "cairo", "libsystemd" });
+        nag.root_module.addImport("client_ffi", client_ffi_mod);
+        nag.root_module.addCSourceFile(.{ .file = layer_client_c, .flags = &.{} });
+        nag.root_module.addCSourceFile(.{ .file = xdg_client_c, .flags = &.{} });
+        nag.root_module.addIncludePath(client_protos.gen_client.getDirectory());
+        applyPkgConfig(b, nag, &.{ "wayland-client", "pangocairo", "cairo", "xkbcommon" });
+        b.installArtifact(nag);
+    }
+
+    // acwm-launch — native Zig app launcher (C Wayland API).
+    {
+        const launch = b.addExecutable(.{
+            .name = "acwm-launch",
+            .root_module = b.createModule(.{
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .root_source_file = b.path("src/client/launch.zig"),
+            }),
+        });
+        launch.root_module.addImport("client_ffi", client_ffi_mod);
+        launch.root_module.addCSourceFile(.{ .file = layer_client_c, .flags = &.{} });
+        launch.root_module.addCSourceFile(.{ .file = xdg_client_c, .flags = &.{} });
+        launch.root_module.addCSourceFile(.{ .file = ftl_client_c, .flags = &.{} });
+        launch.root_module.addIncludePath(client_protos.gen_client.getDirectory());
+        applyPkgConfig(b, launch, &.{ "wayland-client", "pangocairo", "cairo", "xkbcommon", "gdk-pixbuf-2.0" });
+        b.installArtifact(launch);
+    }
+
+    // acwm-greeter — native Zig greetd client (C Wayland API).
+    {
+        const greeter = b.addExecutable(.{
+            .name = "acwm-greeter",
+            .root_module = b.createModule(.{
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .root_source_file = b.path("src/client/greeter.zig"),
+            }),
+        });
+        greeter.root_module.addImport("client_ffi", client_ffi_mod);
+        greeter.root_module.addCSourceFile(.{ .file = layer_client_c, .flags = &.{} });
+        greeter.root_module.addCSourceFile(.{ .file = xdg_client_c, .flags = &.{} });
+        greeter.root_module.addIncludePath(client_protos.gen_client.getDirectory());
+        applyPkgConfig(b, greeter, &.{ "wayland-client", "pangocairo", "cairo", "xkbcommon", "libcjson" });
+        b.installArtifact(greeter);
+    }
+
+    // acwm-portal — native Zig screenshot portal (requires libsystemd).
+    if (tray) {
+        const portal = b.addExecutable(.{
+            .name = "acwm-portal",
+            .root_module = b.createModule(.{
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .root_source_file = b.path("src/client/portal.zig"),
+            }),
+        });
+        portal.root_module.addImport("wayland", wayland_client_mod);
+        portal.root_module.addImport("client_ffi", client_ffi_mod);
+        applyPkgConfig(b, portal, &.{ "wayland-client", "cairo", "libsystemd" });
         b.installArtifact(portal);
 
         // command (PATH-resolved) so no install-prefix substitution is
         // needed at configure time.
-        const unit_in = root_dir.readFileAlloc(io, "assets/acwm-portal.service.in", b.allocator, Io.Limit.limited(1 << 16)) catch "";
+        const unit_in = root_dir.readFileAlloc(io, "assets/acwm-portal.service", b.allocator, Io.Limit.limited(1 << 16)) catch "";
         const unit_out = std.mem.replaceOwned(u8, b.allocator, unit_in, "@bindir@/", "") catch "";
         const unit_gen = b.addWriteFiles().add("lib/systemd/user/acwm-portal.service", unit_out);
         b.getInstallStep().dependOn(&b.addInstallFile(unit_gen, "lib/systemd/user/acwm-portal.service").step);
@@ -1697,25 +1803,6 @@ pub fn build(b: *std.Build) void {
         b.installFile("assets/acwm.portal", "share/xdg-desktop-portal/portals/acwm.portal");
     }
 
-    // acwm-greeter — greetd client
-    const greeter = cExe(b, target, optimize, "acwm-greeter");
-    greeter.root_module.addIncludePath(b.path("."));
-    greeter.root_module.addCMacro("_GNU_SOURCE", "1");
-    greeter.root_module.addCSourceFiles(.{
-        .root = b.path("."),
-        .files = &.{"acwm-greeter/acwm-greeter.c"},
-        .flags = cflags(b, &.{}),
-    });
-    {
-        const c1 = protos.gen(layer_xml, "wlr-layer-shell-unstable-v1", false, true, "wlr-layer-shell-unstable-v1-client-protocol.h");
-        greeter.root_module.addCSourceFile(.{ .file = c1, .flags = &.{} });
-        const c2 = protos.gen(xdg_xml, "xdg-shell", false, true, "");
-        greeter.root_module.addCSourceFile(.{ .file = c2, .flags = &.{} });
-    }
-    greeter.root_module.addIncludePath(protos.gen_client.getDirectory());
-    applyPkgConfig(b, greeter, &.{ "wayland-client", "libcjson", "cairo", "pangocairo", "xkbcommon" });
-    b.installArtifact(greeter);
-
     // ------------------------------------------------------------------
     // man pages + data files
     // ------------------------------------------------------------------
@@ -1724,7 +1811,7 @@ pub fn build(b: *std.Build) void {
     for (mans) |man| {
         const template = root_dir.readFileAlloc(
             io,
-            b.fmt("{s}/{s}.1.in", .{ man, man }),
+            b.fmt("assets/man/{s}.1", .{man}),
             b.allocator,
             Io.Limit.limited(1 << 16),
         ) catch continue;
@@ -1733,6 +1820,7 @@ pub fn build(b: *std.Build) void {
         b.getInstallStep().dependOn(&b.addInstallFile(gen, b.fmt("share/man/man1/{s}.1", .{man})).step);
     }
 
+    b.getInstallStep().dependOn(&b.addInstallFile(scanner.result, "share/wayland-client.zig").step);
     b.installFile("assets/acwm.desktop", "share/wayland-sessions/acwm.desktop");
     b.installFile("assets/acwm-portals.conf", "share/xdg-desktop-portal/acwm-portals.conf");
     b.installFile("assets/config.conf", "etc/acwm/config.conf");
@@ -1952,10 +2040,15 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("build_options", tray_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
         addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "tray_stub");
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("src/bar/tray_vtable.c"),
-            .flags = &.{ "-I.", "-DHAVE_TRAY", "-DACWM_ZIG_TRAY" },
+        const tvt_mod = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("src/bar/tray_vtable.zig"),
         });
+        tvt_mod.addImport("cc", compat_mod);
+        const tvt_obj = b.addObject(.{ .name = "acwm-tray-vtable-test", .root_module = tvt_mod });
+        unit_tests.root_module.addObject(tvt_obj);
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "libsystemd" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);

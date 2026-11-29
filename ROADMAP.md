@@ -352,9 +352,12 @@ green.
       test stubs.
 - [x] Header directory deleted: all 77 C test stubs were translated to
       Zig (`tests/*.zig`, linked through `addZigStub`), `include/` is gone,
-      and no C file includes a first-party header. Remaining first-party C
-      is the four companion clients plus `bar/tray_vtable.c` and
-      `common/sig_ign.c`.
+      and no C file includes a first-party header.
+- [x] All first-party C deleted: `acwm-portal`, `acwm-greeter`,
+      `acwm-nag`, `acwm-launch` and `acwm-msg` are Zig in `src/client/`;
+      `tray_vtable.c` and `sig_ign.c` became Zig objects. `zig-wayland`
+      is vendored (`vendor/zig-wayland`) and drives the portal; the other
+      clients use the libwayland client API via `client_ffi`.
 - [x] Common layer slice 1 → `src/common/util.zig`: ecalloc, wayland-string
       UTF-8-safe copy, nonblocking fd helper, PCRE2 matching (suffixed
       `_8` symbols), list append/swap/safe-reinsert, monotonic millisecond
@@ -845,9 +848,12 @@ green.
 - [ ] `acwm-lock` — built-in session lock UI (ext-session-lock-v1 already
       implemented server-side; add the unlock prompt + keyring state)
 - [ ] Session picker in `acwm-greeter` (list `/usr/share/wayland-sessions`)
-- [ ] Port the companion clients to zig-wayland (`acwm-msg`, `acwm-nag`,
-      `acwm-launch`, `acwm-portal`, `acwm-greeter`)
-- [ ] Delete remaining first-party C; wlroots/scenefx/pango/sd-bus stay as
+- [x] Port the companion clients to Zig (`src/client/`); `acwm-msg` and
+      `acwm-portal` are fully native, while nag/launch/greeter use the
+      libwayland client API through `client_ffi`
+- [ ] Migrate nag/launch/greeter to zig-wayland (parser/UI code is already
+      Zig; this is a binding-layer cleanup)
+- [x] Delete remaining first-party C; wlroots/scenefx/pango/sd-bus stay as
       linked C libraries
 
 ## Phase 6 — Packaging, CI, docs

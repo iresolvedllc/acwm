@@ -1475,3 +1475,9 @@ pub const memcmp = ffi.memcmp;
 pub const strdup = ffi.strdup;
 
 pub const vsnprintf = ffi.vsnprintf;
+
+pub const struct_sd_bus = ffi.struct_sd_bus;
+
+pub const struct_sd_bus_message = ffi.struct_sd_bus_message;
+
+pub const struct_sd_bus_error = ffi.struct_sd_bus_error;
