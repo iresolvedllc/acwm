@@ -21,6 +21,7 @@ jobs:
   source:
     name: source tarball
     runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -30,20 +31,32 @@ jobs:
           fetch-depth: 0
       - name: Version
         id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "version=${{ inputs.tag }}" | sed 's/version=v/version=/' >> "$GITHUB_OUTPUT"
+          # Tag-derived values go through env, never through ${{ }}
+          # interpolation into the shell: a workflow_dispatch tag is
+          # user-controlled and this job leads a contents:write pipeline.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            version="${TAG_INPUT#v}"
           else
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            version="${REF_NAME#v}"
           fi
+          case "$version" in
+            *[!A-Za-z0-9._-]*) echo "refusing to release unsafe version: $version" >&2; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Create source tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          git archive --format=tar.gz --prefix="acwm-${version}/" \
-            -o "dist/acwm-${version}.tar.gz" HEAD
-          cp acwm.scm "dist/acwm-${version}.scm"
-          ( cd dist && sha256sum "acwm-${version}.tar.gz" "acwm-${version}.scm" > SHA256SUMS.source )
+          git archive --format=tar.gz --prefix="acwm-${VERSION}/" \
+            -o "dist/acwm-${VERSION}.tar.gz" HEAD
+          cp acwm.scm "dist/acwm-${VERSION}.scm"
+          ( cd dist && sha256sum "acwm-${VERSION}.tar.gz" "acwm-${VERSION}.scm" > SHA256SUMS.source )
       - uses: actions/upload-artifact@v4
         with:
           name: source
@@ -58,6 +71,7 @@ jobs:
         arch: [x86_64, aarch64]
         format: [4, 6]
     runs-on: ${{ matrix.arch == 'aarch64' && 'depot-ubuntu-24.04-arm-4' || 'depot-ubuntu-24.04-4' }}
+    timeout-minutes: 90
     container: fedora:45
     steps:
       - name: Install git
@@ -81,11 +95,11 @@ jobs:
             libliftoff-devel hwdata
       - name: Build RPM
         env:
+          VERSION: ${{ needs.source.outputs.version }}
           ACWM_SOURCE_TARBALL: ${{ github.workspace }}/source/acwm-${{ needs.source.outputs.version }}.tar.gz
         run: |
-          version="${{ needs.source.outputs.version }}"
           ACWM_SOURCE_TARBALL="$ACWM_SOURCE_TARBALL" \
-            packaging/rpm/build.sh "$version" "dist/v${{ matrix.format }}" "${{ matrix.format }}"
+            packaging/rpm/build.sh "$VERSION" "dist/v${{ matrix.format }}" "${{ matrix.format }}"
       - uses: actions/upload-artifact@v4
         with:
           name: rpm-v${{ matrix.format }}-${{ matrix.arch }}
@@ -99,6 +113,7 @@ jobs:
       matrix:
         arch: [x86_64, aarch64]
     runs-on: ${{ matrix.arch == 'aarch64' && 'depot-ubuntu-24.04-arm-4' || 'depot-ubuntu-24.04-4' }}
+    timeout-minutes: 90
     container: ghcr.io/void-linux/void-glibc-full:latest
     steps:
       - name: Install git
@@ -115,9 +130,10 @@ jobs:
             libdrm-devel gdk-pixbuf-devel libxcb-devel \
             xcb-util-wm-devel curl xz tar gzip
       - name: Build XBPS package
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
-          version="${{ needs.source.outputs.version }}"
-          packaging/void/build.sh "$version" dist
+          packaging/void/build.sh "$VERSION" dist
       - uses: actions/upload-artifact@v4
         with:
           name: xbps-${{ matrix.arch }}
@@ -127,6 +143,7 @@ jobs:
     name: Gentoo overlay
     needs: source
     runs-on: depot-ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -136,10 +153,11 @@ jobs:
           name: source
           path: source
       - name: Build overlay
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
-          version="${{ needs.source.outputs.version }}"
           packaging/release/build-gentoo-overlay.sh \
-            "$version" "source/acwm-${version}.tar.gz" dist
+            "$VERSION" "source/acwm-${VERSION}.tar.gz" dist
       - uses: actions/upload-artifact@v4
         with:
           name: gentoo
@@ -153,6 +171,7 @@ jobs:
       matrix:
         arch: [x86_64, aarch64]
     runs-on: ${{ matrix.arch == 'aarch64' && 'depot-ubuntu-24.04-arm-4' || 'depot-ubuntu-24.04-4' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -168,6 +187,7 @@ jobs:
     name: publish draft release
     needs: [source, rpm, void, gentoo]
     runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -176,23 +196,28 @@ jobs:
         with:
           path: artifacts
       - name: Collect assets
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
           mkdir -p dist
           find artifacts -type f -exec cp -v {} dist/ \;
           rm -f dist/SHA256SUMS.*
           # A checksum-correct Void template for the release.
-          version="${{ needs.source.outputs.version }}"
           packaging/release/build-void-template.sh \
-            "$version" "dist/acwm-${version}.tar.gz" dist
+            "$VERSION" "dist/acwm-${VERSION}.tar.gz" dist
           ( cd dist && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 \
               | sort -z | xargs -0 sha256sum > /tmp/acwm-SHA256SUMS \
               && mv /tmp/acwm-SHA256SUMS SHA256SUMS )
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
-          version="${{ needs.source.outputs.version }}"
-          gh release create "v${version}" --draft --generate-notes \
-            --title "acwm v${version}" || true
-          gh release upload "v${version}" dist/* --clobber
-          gh release edit "v${version}" --draft=false
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "release v${VERSION} already exists"
+          else
+            gh release create "v${VERSION}" --draft --generate-notes \
+              --title "acwm v${VERSION}"
+          fi
+          gh release upload "v${VERSION}" dist/* --clobber
+          gh release edit "v${VERSION}" --draft=false
