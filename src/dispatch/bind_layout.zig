@@ -22,7 +22,7 @@ extern fn printstatus(kind: c.enum_ipc_watch_type) callconv(.c) void;
 extern fn clear_fullscreen_and_maximized_state(m: *Monitor) callconv(.c) void;
 extern fn client_pending_force_kill(cl: *Client) callconv(.c) void;
 extern fn pending_kill_client(cl: *Client) callconv(.c) void;
-extern fn pointer_begin_move_resize(gc: *Client, mode: u32, x: f64, y: f64, edge: u32) callconv(.c) bool;
+extern fn pointer_begin_move_resize(gc: [*c]Client, mode: u32, x: f64, y: f64, edge: u32) callconv(.c) bool;
 extern fn node_at_point(
     x: f64,
     y: f64,
@@ -203,7 +203,10 @@ export fn move_resize(arg: *const Arg) callconv(.c) i32 {
         if (bar.?.node_data != null)
             cl = @ptrCast(@alignCast(bar.?.node_data));
     }
-    _ = pointer_begin_move_resize(cl.?, arg.ui, c.server.cursor.*.x, c.server.cursor.*.y, 0);
+    // Nothing under the cursor is legal (empty desktop): the callee
+    // null-checks the client pointer, so pass the optional through instead
+    // of unwrapping a null and panicking.
+    _ = pointer_begin_move_resize(cl, arg.ui, c.server.cursor.*.x, c.server.cursor.*.y, 0);
     return 0;
 }
 
@@ -675,6 +678,15 @@ test "move_resize resolves the client or the bar node data" {
     stub_bar.node_data = @ptrCast(&b);
     _ = move_resize(&arg);
     try testing.expect(stub_move_resize_client == &b);
+
+    // Crash regression: with nothing under the cursor the client pointer
+    // is null; the callee null-checks it, so the call must simply no-op
+    // instead of unwrapping a null optional.
+    stub_node_client = null;
+    stub_bar_enabled = false;
+    stub_move_resize_client = null;
+    _ = move_resize(&arg);
+    try testing.expect(stub_move_resize_client == null);
 }
 
 test "move_window and resize_window adjust floating geometry" {
