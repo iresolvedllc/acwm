@@ -228,11 +228,14 @@ export fn handle_input_method_commit(listener: [*c]c.struct_wl_listener, data: ?
 }
 
 export fn handle_keyboard_grab_destroy(listener: [*c]c.struct_wl_listener, data: ?*anyopaque) callconv(.c) void {
-    _ = data;
     const relay = relayFromListener(listener, "keyboard_grab_destroy");
-    const grab = relay.*.input_method.*.keyboard_grab;
+    // wlroots tears the keyboard grab down right after the input method's
+    // own destroy event, so relay.input_method is already null here; the
+    // grab itself arrives as the event data. Deregister the listener
+    // first, then restore modifiers through the grab's back-pointer.
     c.wl_list_remove(&relay.*.keyboard_grab_destroy.link);
-    if (grab.*.keyboard != null)
+    const grab: [*c]c.struct_wlr_input_method_keyboard_grab_v2 = @ptrCast(@alignCast(data));
+    if (grab != null and grab.*.keyboard != null)
         c.wlr_seat_keyboard_notify_modifiers(grab.*.input_method.*.seat, &grab.*.keyboard.*.modifiers);
 }
 
@@ -594,6 +597,40 @@ test "keyboard grabs forward unless emulated by the input method" {
     stub_virtual_keyboard = null;
     try testing.expect(!is_keyboard_emulated_by_input_method(&kb, &im));
     try testing.expect(get_keyboard_grab(&group) == &grab);
+}
+
+test "keyboard grab destroy survives a destroyed input method" {
+    resetTiWorld();
+    var relay: Relay = std.mem.zeroes(Relay);
+    var grab: c.struct_wlr_input_method_keyboard_grab_v2 = std.mem.zeroes(c.struct_wlr_input_method_keyboard_grab_v2);
+    var im_back: c.struct_wlr_input_method_v2 = std.mem.zeroes(c.struct_wlr_input_method_v2);
+    var seat: c.struct_wlr_seat = std.mem.zeroes(c.struct_wlr_seat);
+    var kb: c.struct_wlr_keyboard = std.mem.zeroes(c.struct_wlr_keyboard);
+
+    // wlroots input_method_destroy emits the input method's destroy event
+    // and only afterwards tears the keyboard grab down, so by the time
+    // this handler runs relay.input_method is already null. The crash
+    // used to be a null deref of that field; the grab now comes from the
+    // event data.
+    grab.input_method = &im_back;
+    im_back.seat = &seat;
+    grab.keyboard = &kb;
+
+    var signal: c.struct_wl_signal = undefined;
+    c.wl_signal_init(&signal);
+    relay.keyboard_grab_destroy.notify = handle_keyboard_grab_destroy;
+    c.wl_signal_add(&signal, &relay.keyboard_grab_destroy);
+    relay.input_method = null;
+
+    handle_keyboard_grab_destroy(&relay.keyboard_grab_destroy, &grab);
+    try testing.expectEqual(@as(c_int, 1), stub_seat_mods_calls);
+
+    // A grab without a keyboard only deregisters the listener.
+    grab.keyboard = null;
+    relay.keyboard_grab_destroy.notify = handle_keyboard_grab_destroy;
+    c.wl_signal_add(&signal, &relay.keyboard_grab_destroy);
+    handle_keyboard_grab_destroy(&relay.keyboard_grab_destroy, &grab);
+    try testing.expectEqual(@as(c_int, 1), stub_seat_mods_calls);
 }
 
 test "active text input activates and deactivates the input method" {
