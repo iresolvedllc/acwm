@@ -350,6 +350,11 @@ green.
       (the three C files are deleted); remaining first-party C is the four
       companion clients, `bar/tray_vtable.c`, `common/sig_ign.c` and the
       test stubs.
+- [x] Header directory deleted: all 77 C test stubs were translated to
+      Zig (`tests/*.zig`, linked through `addZigStub`), `include/` is gone,
+      and no C file includes a first-party header. Remaining first-party C
+      is the four companion clients plus `bar/tray_vtable.c` and
+      `common/sig_ign.c`.
 - [x] Common layer slice 1 → `src/common/util.zig`: ecalloc, wayland-string
       UTF-8-safe copy, nonblocking fd helper, PCRE2 matching (suffixed
       `_8` symbols), list append/swap/safe-reinsert, monotonic millisecond

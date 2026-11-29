@@ -132,10 +132,11 @@ package builds with `zig build`. The first-party model now lives in native
 Zig (`src/core/types.zig` + `src/core/functions.zig`); the compositor's
 C-translation unit is third-party only (`src/ffi_headers.zig`).
 `acwm-msg`, `common/log.c` and `common/util.c` are now Zig, and
-`error_store.c` is gone. Remaining first-party C: the four C companion
-clients, `bar/tray_vtable.c` (sd-bus vtable macros), `common/sig_ign.c`
-(aarch64 `SIG_IGN` workaround) and the test stubs. Porting the companion
-clients to Zig is the next planned step.
+`error_store.c` is gone. Every first-party header is deleted and all 77
+test stubs are Zig. Remaining first-party C: the four C companion
+clients, `bar/tray_vtable.c` (sd-bus vtable macros) and `common/sig_ign.c`
+(aarch64 `SIG_IGN` workaround). Porting the companion clients to Zig is
+the next planned step.
 
 ## License
 

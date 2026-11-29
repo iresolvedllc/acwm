@@ -1764,7 +1764,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1796,7 +1795,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1815,7 +1813,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-randr", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1836,7 +1833,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1860,7 +1856,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1881,7 +1876,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1890,10 +1884,7 @@ pub fn build(b: *std.Build) void {
         mr_test_opts.addOption([]const u8, "version", version);
         test_mod.addImport("build_options", mr_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/main_runtime_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "main_runtime_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -1908,7 +1899,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1916,10 +1906,7 @@ pub fn build(b: *std.Build) void {
         sw_test_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", sw_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/switcher_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "switcher_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -1934,7 +1921,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1957,7 +1943,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm", "libdrm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -1966,10 +1951,7 @@ pub fn build(b: *std.Build) void {
         tray_test_opts.addOption(bool, "tray", tray);
         test_mod.addImport("build_options", tray_test_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/tray_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE", "-DHAVE_TRAY" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "tray_stub");
         unit_tests.root_module.addCSourceFile(.{
             .file = b.path("src/bar/tray_vtable.c"),
             .flags = &.{ "-I.", "-DHAVE_TRAY", "-DACWM_ZIG_TRAY" },
@@ -1988,15 +1970,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bar_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bar_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2011,7 +1989,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2057,7 +2034,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2077,7 +2053,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2097,7 +2072,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2105,10 +2079,7 @@ pub fn build(b: *std.Build) void {
         pi_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", pi_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/pointer_input_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "pointer_input_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "pixman-1" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2123,7 +2094,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2146,7 +2116,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2169,7 +2138,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2189,7 +2157,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2197,10 +2164,7 @@ pub fn build(b: *std.Build) void {
         tab_opts.addOption(bool, "xwayland", xwayland);
         test_mod.addImport("build_options", tab_opts.createModule());
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/tablet_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "tablet_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2215,7 +2179,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2238,15 +2201,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/input_device_stub.c"),
-            .flags = &.{ "-I.", "-DWLR_USE_UNSTABLE" },
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "input_device_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2261,7 +2220,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2281,7 +2239,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2304,7 +2261,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2324,15 +2280,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/client_view_stub.c"),
-            .flags = if (xwayland) &.{ "-DXWAYLAND", "-I." } else &.{"-I."},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "client_view_stub");
         applyPkgConfig(b, unit_tests, &.{ "wayland-server", "xcb" });
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2350,7 +2302,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cli_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2373,7 +2324,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cin_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2393,7 +2343,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2413,7 +2362,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2436,7 +2384,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cst_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2459,7 +2406,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", cb_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "xcb", "xcb-icccm" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2479,7 +2425,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2502,7 +2447,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", xw_test_opts.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2522,7 +2466,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2542,7 +2485,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2562,7 +2504,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2582,15 +2523,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/manage_layer_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "manage_layer_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2605,7 +2542,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2625,15 +2561,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/misc_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "misc_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2648,15 +2580,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/idle_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "idle_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2670,7 +2598,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2689,7 +2616,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2709,7 +2635,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2751,7 +2676,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2771,7 +2695,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2791,15 +2714,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_overview_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_overview_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2813,7 +2732,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2833,7 +2751,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2853,7 +2770,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2872,15 +2788,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_layout_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_layout_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2894,15 +2806,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/bind_focus_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "bind_focus_stub");
         applyPkgConfig(b, unit_tests, &.{"wayland-server"});
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
@@ -2917,7 +2825,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2936,7 +2843,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2956,7 +2862,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -2975,15 +2880,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_resize_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_resize_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -2997,7 +2898,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3016,7 +2916,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3035,7 +2934,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3054,15 +2952,11 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/layout_dwindle_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "layout_dwindle_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
@@ -3076,7 +2970,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3096,7 +2989,6 @@ pub fn build(b: *std.Build) void {
         test_mod.addImport("cc", compat_mod);
         test_mod.addImport("build_options", ipc_ver.createModule());
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3119,7 +3011,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3140,7 +3031,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3160,7 +3050,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3179,7 +3068,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput", "libcjson", "libudev" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3198,7 +3086,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3217,7 +3104,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3236,7 +3122,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3255,7 +3140,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3274,7 +3158,6 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         test_mod.addIncludePath(b.path("."));
-        test_mod.addIncludePath(b.path("include"));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });
         }
@@ -3321,10 +3204,7 @@ pub fn build(b: *std.Build) void {
         });
         test_mod.addImport("cc", compat_mod);
         const unit_tests = b.addTest(.{ .root_module = test_mod });
-        unit_tests.root_module.addCSourceFile(.{
-            .file = b.path("tests/option_window_rule_stub.c"),
-            .flags = if (xwayland) &.{"-DXWAYLAND"} else &.{},
-        });
+        addZigStub(b, target, optimize, compat_mod, c_mod, unit_tests, "option_window_rule_stub");
         const run_tests = b.addRunArtifact(unit_tests);
         test_step.dependOn(&run_tests.step);
     }
