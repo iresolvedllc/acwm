@@ -60,6 +60,7 @@ stdenv.mkDerivation {
     zig build --prefix $out \
       -Doptimize=${if debug then "Debug" else "ReleaseFast"} \
       -Dversion=${version} \
+      -Dsysconfdir=/etc \
       -Dxwayland=${if enableXWayland then "true" else "false"}
     runHook postBuild
   '';
@@ -94,7 +95,7 @@ stdenv.mkDerivation {
   meta = {
     mainProgram = "acwm";
     description = "Practical and Powerful wayland compositor (dwm but wayland)";
-    homepage = "https://github.com/mangowm/acwm";
+    homepage = "https://github.com/iresolvedllc/acwm";
     license = lib.licenses.gpl3Plus;
     maintainers = [ ];
     platforms = lib.platforms.unix;

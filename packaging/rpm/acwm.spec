@@ -62,6 +62,7 @@ export ZIG_GLOBAL_CACHE_DIR="%{_builddir}/zig-global-cache"
 zig build \
   -Doptimize=ReleaseFast \
   -Dversion=%{version} \
+  -Dsysconfdir=/etc \
   -Dxwayland=true \
   -Dtray=true \
   --prefix "%{_builddir}/acwm-stage"

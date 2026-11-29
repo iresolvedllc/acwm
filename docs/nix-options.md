@@ -1,13 +1,13 @@
 ---
 title: Nix Module Options
-description: NixOS and Home Manager configuration options for mangowm.
+description: NixOS and Home Manager configuration options for acwm.
 ---
 
 > **Note:** This document is automatically generated from the Nix module source code.
 
 ## NixOS
 
-**System-level options via `programs.mango`.**
+**System-level options via `programs.acwm`.**
 
 ### enable
 
@@ -37,7 +37,7 @@ true
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -61,7 +61,7 @@ package
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -85,7 +85,7 @@ true
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -120,7 +120,7 @@ true
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -146,7 +146,7 @@ strings concatenated with “\\n”
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -181,7 +181,7 @@ true
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -205,7 +205,7 @@ self.packages.${pkgs.stdenv.hostPlatform.system}.oo7
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 
 
@@ -234,11 +234,11 @@ list of string
 ```
 
 *Declared by:*
- - [\<acwm/nix/nixos-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/nixos-modules.nix)
+ - [\<acwm/nix/nixos-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/nixos-modules.nix)
 
 ## Home Manager
 
-**Configure mangowm declaratively via `wayland.windowManager.mango`.**
+**Configure acwm declaratively via `wayland.windowManager.acwm`.**
 
 ### enable
 
@@ -260,7 +260,7 @@ false
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -284,7 +284,7 @@ package
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -323,7 +323,7 @@ strings concatenated with “\\n”
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -358,7 +358,7 @@ list of string
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -395,7 +395,7 @@ strings concatenated with “\\n”
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -405,7 +405,7 @@ strings concatenated with “\\n”
 
 ACWM configuration written in Nix\. Entries with the same key
 should be written as lists\. Variables and colors names should be
-quoted\. See [https://mangowm\.github\.io/docs](https://mangowm\.github\.io/docs) for more examples\.
+quoted\. See [https://iresolvedllc\.github\.io/docs](https://mangowm\.github\.io/docs) for more examples\.
 
 **Note:** This option uses a structured format that is converted to ACWM’s
 configuration syntax\. Nested attributes are flattened with underscore separators\.
@@ -483,7 +483,7 @@ ACWM configuration value
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -526,7 +526,7 @@ false
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -553,7 +553,7 @@ list of string
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -595,7 +595,7 @@ list of string
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -629,7 +629,7 @@ true
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 
 
 
@@ -664,5 +664,5 @@ list of string
 ```
 
 *Declared by:*
- - [\<acwm/nix/hm-modules\.nix>](https://github.com/mangowm/acwm/blob/main/nix/hm-modules.nix)
+ - [\<acwm/nix/hm-modules\.nix>](https://github.com/iresolvedllc/acwm/blob/main/nix/hm-modules.nix)
 

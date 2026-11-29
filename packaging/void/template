@@ -26,6 +26,7 @@ do_build() {
     "$zig" build \
         -Doptimize=ReleaseFast \
         -Dversion="${version}" \
+        -Dsysconfdir=/etc \
         -Dxwayland=true \
         -Dtray=false \
         --prefix "${wrksrc}/stage"

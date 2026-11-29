@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in mango isn't working correctly
+about: Something in acwm isn't working correctly
 title: ""
 labels: "A: bug"
 assignees: ""
@@ -8,14 +8,36 @@ assignees: ""
 
 ## Checklist
 
-- [ ] I have tested this on the latest mango version (main branch) and the required wlroots / 我已使用最新版本测试过此问题
+- [ ] I have tested this on the latest acwm version (master branch) and the required wlroots.
 
 ## Info
 
-mango version(mango -v):
+acwm version (`acwm -v`):
 wlroots version:
 
-## Crash track
-1. you need to build mango by enabling the asan flag.
+## Steps to reproduce
+
+1.
+2.
+3.
+
+## Crash backtrace
+
+Build a debug binary for a usable stack trace:
+
 ```bash
-meson build -Dprefix=/usr -Dasan=true
+zig build -Doptimize=Debug -Dversion=debug --prefix=/tmp/acwm-debug
+/tmp/acwm-debug/bin/acwm -d
+```
+
+Paste the log/stack here:
+
+```
+```
+
+## Log output
+
+Compositor log (`acwm -d`, or `~/.cache/acwm/log` if enabled):
+
+```
+```

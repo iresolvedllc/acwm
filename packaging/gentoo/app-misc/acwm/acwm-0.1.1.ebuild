@@ -44,6 +44,7 @@ src_compile() {
 	zig build \
 		-Doptimize=ReleaseFast \
 		-Dversion=${PV} \
+		-Dsysconfdir=/etc \
 		-Dxwayland=$(usex X true false) \
 		-Dtray=true \
 		--prefix "${T}/stage" || die "zig build failed"

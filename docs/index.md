@@ -29,7 +29,7 @@ Beyond basic window management, acwm provides a rich set of features designed fo
 ## Community
 
 - **[Join the acwm Discord](https://discord.gg/CPjbDxesh5)** — Chat with the community, get support, share your setup, and stay updated with the latest acwm news.
-- **[Join the GitHub Discussions](https://github.com/mangowm/acwm/discussions)** — Ask questions, request features, report issues, or share ideas directly with contributors and other users.
+- **[Join the GitHub Discussions](https://github.com/iresolvedllc/acwm/discussions)** — Ask questions, request features, report issues, or share ideas directly with contributors and other users.
 
 ## Acknowledgements
 

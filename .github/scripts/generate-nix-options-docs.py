@@ -8,14 +8,14 @@ import sys
 HEADER = (
     "---\n"
     "title: Nix Module Options\n"
-    "description: NixOS and Home Manager configuration options for mangowm.\n"
+    "description: NixOS and Home Manager configuration options for acwm.\n"
     "---\n\n"
     "> **Note:** This document is automatically generated from the Nix module source code.\n\n"
 )
 
 SECTIONS = [
-    ("NixOS", "**System-level options via `programs.mango`.**"),
-    ("Home Manager", "**Configure mangowm declaratively via `wayland.windowManager.mango`.**"),
+    ("NixOS", "**System-level options via `programs.acwm`.**"),
+    ("Home Manager", "**Configure acwm declaratively via `wayland.windowManager.acwm`.**"),
 ]
 
 

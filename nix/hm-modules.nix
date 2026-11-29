@@ -102,7 +102,7 @@ in
         description = ''
           ACWM configuration written in Nix. Entries with the same key
           should be written as lists. Variables and colors names should be
-          quoted. See <https://mangowm.github.io/docs> for more examples.
+          quoted. See <https://iresolvedllc.github.io/docs> for more examples.
 
           ::: {.note}
           This option uses a structured format that is converted to ACWM's

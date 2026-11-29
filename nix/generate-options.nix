@@ -22,7 +22,7 @@ let
 
   # Declaration entry linking each option back to its source file on GitHub
   moduleDeclaration = {
-    url = "https://github.com/mangowm/acwm/blob/main/${moduleSubpath}";
+    url = "https://github.com/iresolvedllc/acwm/blob/main/${moduleSubpath}";
     name = "<acwm/${moduleSubpath}>";
   };
 
