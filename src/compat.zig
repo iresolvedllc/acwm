@@ -1,5 +1,6 @@
 // Temporary compatibility facade: native core types + third-party FFI.
 // Imported as "cc" until every module is migrated to native imports.
+const std = @import("std");
 const ffi = @import("ffi");
 const t = @import("core/types.zig");
 const f = @import("core/functions.zig");
@@ -1457,8 +1458,18 @@ pub const zxdg_output_v1_send_logical_position = ffi.zxdg_output_v1_send_logical
 pub const zxdg_output_v1_send_logical_size = ffi.zxdg_output_v1_send_logical_size;
 pub const zxdg_output_v1_send_name = ffi.zxdg_output_v1_send_name;
 
-// Present in the current ffi output under a disambiguated name.
-pub const struct_wlr_drm_syncobj_timeline = ffi.struct_wlr_drm_syncobj_timeline_70;
+// Present in the ffi output under a dedup-suffixed name: translate-c
+// renames duplicate struct definitions, and the suffix shifts with the
+// header composition (e.g. conditional xwayland includes). Resolve it by
+// name prefix instead of pinning a number.
+pub const struct_wlr_drm_syncobj_timeline = blk: {
+    @setEvalBranchQuota(20000);
+    for (@typeInfo(ffi).@"struct".decl_names) |decl_name| {
+        if (std.mem.startsWith(u8, decl_name, "struct_wlr_drm_syncobj_timeline"))
+            break :blk @field(ffi, decl_name);
+    }
+    @compileError("struct_wlr_drm_syncobj_timeline missing from the ffi translation output");
+};
 
 pub const ZXDG_OUTPUT_V1_LOGICAL_POSITION = ffi.ZXDG_OUTPUT_V1_LOGICAL_POSITION;
 pub const ZXDG_OUTPUT_V1_LOGICAL_SIZE = ffi.ZXDG_OUTPUT_V1_LOGICAL_SIZE;

@@ -1,6 +1,9 @@
 .{
     .name = .acwm,
-    .version = "0.1.0",
+    // Keep in sync with the -Dversion default in build.zig: this field is
+    // what zig package tooling reports, the option drives the runtime
+    // banner and IPC version string.
+    .version = "0.1.1",
     .dependencies = .{
         .wayland = .{
             .path = "vendor/zig-wayland",

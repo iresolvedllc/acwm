@@ -101,8 +101,11 @@ const struct_wlr_xdg_popup = c.struct_wlr_xdg_popup;
 const struct_wlr_xdg_shell = c.struct_wlr_xdg_shell;
 const struct_wlr_xdg_surface = c.struct_wlr_xdg_surface;
 const struct_wlr_xdg_toplevel_decoration_v1 = c.struct_wlr_xdg_toplevel_decoration_v1;
-const struct_wlr_xwayland = c.struct_wlr_xwayland;
-const struct_wlr_xwayland_surface = c.struct_wlr_xwayland_surface;
+// Fall back to an empty stand-in when the xwayland headers are excluded
+// (-Dxwayland=false): pointer fields stay valid, and the guarded code
+// paths are comptime-excluded by build_options.xwayland.
+const struct_wlr_xwayland = if (@hasDecl(c, "struct_wlr_xwayland")) c.struct_wlr_xwayland else struct {};
+const struct_wlr_xwayland_surface = if (@hasDecl(c, "struct_wlr_xwayland_surface")) c.struct_wlr_xwayland_surface else struct {};
 const struct_xkb_context = c.struct_xkb_context;
 const struct_xkb_keymap = c.struct_xkb_keymap;
 const struct_xkb_rule_names = c.struct_xkb_rule_names;

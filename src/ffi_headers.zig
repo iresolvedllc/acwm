@@ -55,9 +55,6 @@ pub const includes =
     \\#include <wlr/xcursor.h>
     \\#include <wlr/types/wlr_cursor_shape_v1.h>
     \\#include <wlr/types/wlr_subcompositor.h>
-    \\#include <wlr/xwayland.h>
-    \\#include <xcb/xcb.h>
-    \\#include <xcb/randr.h>
     \\#include <wlr/types/wlr_layer_shell_v1.h>
     \\#include <wlr/types/wlr_output_power_management_v1.h>
     \\#include <wlr/types/wlr_data_control_v1.h>
@@ -115,4 +112,13 @@ pub const includes =
     \\#include <time.h>
     \\#include <linux/input-event-codes.h>
     \\#include "xdg-output-unstable-v1-protocol.h"
+;
+
+/// Only appended to the FFI header when the xwayland option is on: a
+/// system without the xcb dev headers must still be able to build with
+/// -Dxwayland=false (Nix drops the packages for enableXWayland = false).
+pub const xwayland_includes =
+    \\#include <wlr/xwayland.h>
+    \\#include <xcb/xcb.h>
+    \\#include <xcb/randr.h>
 ;

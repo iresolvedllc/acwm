@@ -95,13 +95,15 @@ sudo zig build --prefix=/usr -Doptimize=ReleaseFast
 
 Dependencies: `wayland`, `wayland-protocols`, `wlroots 0.20`, `scenefx 0.5`,
 `libinput`, `libxkbcommon`, `pixman`, `pcre2`, `pango`/`cairo`, `cjson`,
+`gdk-pixbuf`, `libdrm`, `xcb` + `xcb-util-wm` (Xwayland support),
 `libdisplay-info`, `hwdata`, `seatd`, and `libsystemd` (bar tray + portal
 backend). Zig 0.17 is the only build system now.
 
 Distribution packages (RPM v4/v6, Void XBPS, Gentoo, Guix, Nix) are described
 in [PACKAGING.md](PACKAGING.md).
 
-Then copy the default config:
+Then copy the default config (distro packages install it under `/etc`; a
+source install puts it under `<prefix>/etc`):
 
 ```bash
 cp /etc/acwm/config.conf ~/.config/acwm/config.conf

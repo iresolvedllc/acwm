@@ -210,7 +210,15 @@ fn serverProtoXml(b: *std.Build, wl_protocol_dir: []const u8, name: []const u8) 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    // Keep in sync with .version in build.zig.zon (the -Dversion default
+    // feeds the runtime banner and IPC version string).
     const version = b.option([]const u8, "version", "package version") orelse "0.1.1";
+    // System configuration directory: "etc" (prefix-relative) for source
+    // builds, "/etc" for distro packages. Consumed by src/config/load.zig
+    // through build_options.
+    const sysconfdir = b.option([]const u8, "sysconfdir", "System configuration directory (/etc for distro packages)") orelse "etc";
+    const sysconfdir_opts = b.addOptions();
+    sysconfdir_opts.addOption([]const u8, "sysconfdir", sysconfdir);
 
     // version string: "0.1.1(<git hash>)" or "0.1.1(release)"
     const commit = capture(b, &.{ "git", "rev-parse", "--short", "HEAD" }) orelse "release";
@@ -228,10 +236,11 @@ pub fn build(b: *std.Build) void {
     // in src/core; only system/distro headers are translated here.
     const c_header_files = b.addWriteFiles();
     const c_header = c_header_files.add("c_ffi_build.h", b.fmt(
-        "{s}{s}#define WLR_USE_UNSTABLE 1\n{s}\n",
+        "{s}{s}#define WLR_USE_UNSTABLE 1\n{s}{s}\n",
         .{
             if (xwayland) "#define XWAYLAND 1\n" else "",
             if (tray) "#define HAVE_TRAY 1\n#include <systemd/sd-bus.h>\n" else "",
+            if (xwayland) ffi_headers.xwayland_includes ++ "\n" else "",
             ffi_headers.includes,
         },
     ));
@@ -242,7 +251,11 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     c_unit.addIncludePath(b.path("."));
-    for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "libinput", "libcjson", "libdrm", "xcb", "xcb-icccm" })) |dir| {
+    var c_include_pkgs: std.ArrayList([]const u8) = .empty;
+    c_include_pkgs.appendSlice(b.allocator, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "libinput", "libcjson", "libdrm" }) catch {};
+    if (xwayland)
+        c_include_pkgs.appendSlice(b.allocator, &.{ "xcb", "xcb-icccm" }) catch {};
+    for (pkgIncludes(b, c_include_pkgs.items)) |dir| {
         c_unit.addIncludePath(.{ .cwd_relative = dir });
     }
     if (tray) {
@@ -407,8 +420,9 @@ pub fn build(b: *std.Build) void {
     // ------------------------------------------------------------------
     const compositor = cExe(b, target, optimize, "acwm");
     compositor.root_module.addIncludePath(b.path("."));
+    // Dead for the Zig tree: src/config/load.zig reads the sysconfdir
+    // from build_options (-Dsysconfdir) instead of a C macro.
     compositor.root_module.addCMacro("VERSION", version_define);
-    compositor.root_module.addCMacro("SYSCONFDIR", "\"/etc\"");
     if (xwayland) compositor.root_module.addCMacro("XWAYLAND", "1");
     if (tray) compositor.root_module.addCMacro("HAVE_TRAY", "1");
 
@@ -724,6 +738,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/config/load.zig"),
     });
     ld_mod.addImport("cc", compat_mod);
+    ld_mod.addImport("build_options", sysconfdir_opts.createModule());
     const ld_obj = b.addObject(.{ .name = "acwm-load", .root_module = ld_mod });
     compositor.root_module.addObject(ld_obj);
 
@@ -1820,7 +1835,8 @@ pub fn build(b: *std.Build) void {
         b.getInstallStep().dependOn(&b.addInstallFile(gen, b.fmt("share/man/man1/{s}.1", .{man})).step);
     }
 
-    b.getInstallStep().dependOn(&b.addInstallFile(scanner.result, "share/wayland-client.zig").step);
+    // Nothing consumes the generated scanner output at runtime; installing
+    // it also breaks rpmbuild (an unpackaged file under %_datadir).
     b.installFile("assets/acwm.desktop", "share/wayland-sessions/acwm.desktop");
     b.installFile("assets/acwm-portals.conf", "share/xdg-desktop-portal/acwm-portals.conf");
     b.installFile("assets/config.conf", "etc/acwm/config.conf");
@@ -3196,6 +3212,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/config/load.zig"),
         });
         test_mod.addImport("cc", compat_mod);
+        test_mod.addImport("build_options", sysconfdir_opts.createModule());
         test_mod.addIncludePath(b.path("."));
         for (pkgIncludes(b, &.{ "wlroots-0.20", "scenefx-0.5", "xkbcommon", "pangocairo", "cairo", "wayland-server", "pixman-1", "libinput" })) |dir| {
             test_mod.addIncludePath(.{ .cwd_relative = dir });

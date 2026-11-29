@@ -27,7 +27,11 @@ const std = @import("std");
 const c = @import("cc");
 
 const WLR_ERROR: c_uint = 1;
-const SYSCONFDIR = "/etc";
+// System configuration directory, from -Dsysconfdir (prefix-relative
+// "etc" for source builds, "/etc" for distro packages). The option value
+// is a comptime literal, so appending the sentinel keeps it a C string
+// for the variadic snprintf calls below.
+const SYSCONFDIR: [*:0]const u8 = @import("build_options").sysconfdir ++ "\x00";
 
 extern fn acwm_error_impl(log: bool, verbosity: c_uint, file: [*:0]const u8, line: c_int, fmt: [*:0]const u8, ...) callconv(.c) void;
 extern fn trim_whitespace(str: ?[*:0]u8) callconv(.c) void;
