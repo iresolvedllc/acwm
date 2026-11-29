@@ -249,10 +249,13 @@ fn ipcGetCursorMonitor(buf: []u8) ?[]const u8 {
     if (monitor != .string) return null;
     const name = monitor.string;
     if (name.len == 0) return null;
-    const copy = buf[0..@min(name.len, buf.len)];
     // `buf` is still owned by the caller; copy the name into the front.
-    @memcpy(buf[0..name.len], name);
-    return copy[0..name.len];
+    // The compositor controls the name, so bound it instead of trusting
+    // that it fits the 64-byte buffer.
+    const n = @min(name.len, buf.len - 1);
+    @memcpy(buf[0..n], name[0..n]);
+    buf[n] = 0;
+    return buf[0..n];
 }
 
 fn pickOutput() ?*PortalOutput {
@@ -280,6 +283,11 @@ fn captureToFile(path: [:0]const u8) bool {
         return false;
     }
     defer waylandDisconnect();
+    // LIFO: this runs before waylandDisconnect. Without it the frame,
+    // buffer and pool proxies freed by display.disconnect() stayed in
+    // `capture`, and the next request's captureReset() destroyed memory
+    // that was already free.
+    defer captureReset();
 
     const out = pickOutput() orelse {
         std.debug.print("acwm-portal: no output to capture\n", .{});
