@@ -669,7 +669,8 @@ fn setRectSize(rect: [*c]c.struct_wlr_scene_rect, width: i32, height: i32) void 
 
 export fn client_draw_shadow(cl: [*c]Client, offsets: c.struct_ivec2) callconv(.c) void {
     _ = offsets;
-    if (cl.*.iskilling != 0 or !client_surface(cl).*.mapped or cl.*.no_shadow != 0)
+    const s = client_surface(cl);
+    if (cl.*.iskilling != 0 or s == null or !s.*.mapped or cl.*.no_shadow != 0)
         return;
 
     if (c.config.shadows == 0 or cl.*.isfullscreen != 0 or
@@ -975,7 +976,8 @@ export fn global_draw_group_bar(cl: [*c]Client, x: i32, y: i32, width: i32, heig
 }
 
 export fn client_draw_split_border(cl: [*c]Client, hit_no_border: bool, offsets: c.struct_ivec2) callconv(.c) void {
-    if (cl.*.iskilling != 0 or cl.*.mon == null or !client_surface(cl).*.mapped)
+    const s = client_surface(cl);
+    if (cl.*.iskilling != 0 or cl.*.mon == null or s == null or !s.*.mapped)
         return;
 
     const tag = get_client_tag_idx(cl);
@@ -1034,7 +1036,10 @@ export fn client_draw_split_border(cl: [*c]Client, hit_no_border: bool, offsets:
 }
 
 export fn client_draw_border(cl: [*c]Client, offsets: c.struct_ivec2) callconv(.c) void {
-    if (cl == null or cl.*.iskilling != 0 or !client_surface(cl).*.mapped)
+    if (cl == null)
+        return;
+    const s = client_surface(cl);
+    if (cl.*.iskilling != 0 or s == null or !s.*.mapped)
         return;
 
     if (cl.*.isfullscreen != 0) {
@@ -1683,7 +1688,8 @@ fn drawDecorations(cl: [*c]Client, offsets: c.struct_ivec2, surface_clip_offset:
 }
 
 export fn client_apply_clip(cl: [*c]Client, factor: f32) callconv(.c) void {
-    if (cl.*.iskilling != 0 or !client_surface(cl).*.mapped)
+    const s = client_surface(cl);
+    if (cl.*.iskilling != 0 or s == null or !s.*.mapped)
         return;
 
     // Overview card mode: content is shown by the independent card tree; update
@@ -2512,7 +2518,12 @@ export fn client_set_pending_state(cl: [*c]Client) callconv(.c) void {
 }
 
 export fn resize(cl: [*c]Client, geo: c.struct_wlr_box, opts: c.ResizeOpts) callconv(.c) void {
-    if (cl == null or cl.*.mon == null or !client_surface(cl).*.mapped)
+    if (cl == null or cl.*.mon == null)
+        return;
+    // client_surface returns null for an xdg surface that is already torn
+    // down while the client waits out its fade; bail instead of chasing it.
+    const s = client_surface(cl);
+    if (s == null or !s.*.mapped)
         return;
 
     cl.*.need_output_flush = true;
@@ -3124,7 +3135,10 @@ export fn client_apply_focus_opacity(cl: [*c]Client) callconv(.c) bool {
 export fn client_draw_frame(cl: [*c]Client) callconv(.c) bool {
     var need_next_tick = false;
 
-    if (cl == null or !client_surface(cl).*.mapped)
+    if (cl == null)
+        return false;
+    const s = client_surface(cl);
+    if (s == null or !s.*.mapped)
         return false;
 
     // always render when scene is disabled
