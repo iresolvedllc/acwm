@@ -508,6 +508,16 @@ export fn handle_new_layer_surface(listener: [*c]c.struct_wl_listener, data: ?*a
         }
     }
 
+    // An output whose wlr_output has no Monitor attached (handle_new_output
+    // bailed before attaching one, e.g. on renderer init failure) has no
+    // scene to host this surface: reject it like the no-output case.
+    // Wiring listeners first and returning left a live surface_commit
+    // handler that dereferenced a null l.scene on the next commit.
+    if (layer_surface.output.*.data == null) {
+        c.wlr_layer_surface_v1_destroy(layer_surface);
+        return;
+    }
+
     const raw = c.ecalloc(1, @sizeOf(LayerSurface)) orelse return;
     const l = @as(*LayerSurface, @ptrCast(@alignCast(raw)));
     layer_surface.data = @ptrCast(l);
@@ -523,8 +533,6 @@ export fn handle_new_layer_surface(listener: [*c]c.struct_wl_listener, data: ?*a
     c.wl_signal_add(&surface.*.events.unmap, &l.unmap);
 
     l.layer_surface = layer_surface;
-    if (layer_surface.output.*.data == null)
-        return;
     l.mon = @ptrCast(@alignCast(layer_surface.output.*.data.?));
     l.scene_layer = c.wlr_scene_layer_surface_v1_create(scene_layer, layer_surface);
     if (l.scene_layer == null)
@@ -1334,6 +1342,19 @@ test "new layer surface wires scene nodes and lists" {
     c.server.selected_monitor = null;
     handle_new_layer_surface(null, &ls3);
     try testing.expectEqual(@as(c_int, 1), stub_layer_destroy_calls);
+
+    // Crash regression: an output with no Monitor attached (renderer init
+    // failed in handle_new_output) must reject the surface outright —
+    // wiring the listeners and returning left a commit handler that
+    // dereferenced a null scene on the next commit.
+    var orphan_out: c.struct_wlr_output = std.mem.zeroes(c.struct_wlr_output);
+    var ls4: c.struct_wlr_layer_surface_v1 = std.mem.zeroes(c.struct_wlr_layer_surface_v1);
+    ls4.surface = &surface;
+    ls4.pending.layer = @intCast(c.ZWLR_LAYER_SHELL_V1_LAYER_TOP);
+    ls4.output = &orphan_out;
+    handle_new_layer_surface(null, &ls4);
+    try testing.expectEqual(@as(c_int, 2), stub_layer_destroy_calls);
+    try testing.expect(ls4.data == null);
 }
 
 test "layer node destroy removes links and popups" {
