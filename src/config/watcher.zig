@@ -157,7 +157,7 @@ fn trackPath(path: [*:0]const u8) void {
 // ---------------------------------------------------------------------------
 
 fn pathDirname(path: [*:0]const u8) ?[*:0]u8 {
-    const slash = std.mem.lastIndexOfScalar(u8, std.mem.span(path), '/') orelse
+    const slash = std.mem.findScalarLast(u8, std.mem.span(path), '/') orelse
         return strdup(".");
 
     if (slash == 0)

@@ -16,7 +16,7 @@ extern "c" fn strcat(dest: [*:0]u8, src: [*:0]const u8) [*:0]u8;
 extern "c" fn memcpy(dest: ?*anyopaque, src: ?*const anyopaque, n: usize) ?*anyopaque;
 extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
 extern "c" fn perror(s: ?[*:0]const u8) void;
-extern "c" fn vsnprintf(buf: [*c]u8, size: usize, fmt: [*c]const u8, ap: [*c]std.builtin.VaList) c_int;
+extern "c" fn vsnprintf(buf: [*c]u8, size: usize, fmt: [*c]const u8, ap: [*c]std.lang.VaList) c_int;
 extern "c" fn clock_gettime(clk_id: c_int, tp: *c.struct_timespec) c_int;
 extern "c" fn wl_list_insert(list: [*c]WlList, elm: [*c]WlList) void;
 extern "c" fn wl_list_remove(elm: [*c]WlList) void;

@@ -200,7 +200,7 @@ export fn monitor_set_icc(m: *Monitor, path: [*c]const u8) callconv(.c) void {
     m.icc_transform = tr;
     const span = cString(path).?;
     const copy_len = @min(span.len, m.icc_path.len - 1);
-    std.mem.copyForwards(u8, m.icc_path[0..copy_len], span[0..copy_len]);
+    @memmove(m.icc_path[0..copy_len], span[0..copy_len]);
     m.icc_path[copy_len] = 0;
 }
 

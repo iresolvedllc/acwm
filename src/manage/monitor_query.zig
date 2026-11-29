@@ -276,7 +276,7 @@ fn specRegex(pattern: []const u8, str: [*c]const u8) bool {
     var buf: [512]u8 = undefined;
     if (pattern.len >= buf.len)
         return false;
-    std.mem.copyForwards(u8, buf[0..pattern.len], pattern);
+    @memmove(buf[0..pattern.len], pattern);
     buf[pattern.len] = 0;
     return regex_match(&buf, str) != 0;
 }
@@ -287,7 +287,7 @@ export fn match_monitor_spec(spec_in: [*c]u8, m: *Monitor) callconv(.c) bool {
     const spec = std.mem.span(@as([*:0]const u8, @ptrCast(spec_in)));
     const output = m.wlr_output;
 
-    if (std.mem.indexOfScalar(u8, spec, ':') == null)
+    if (std.mem.findScalar(u8, spec, ':') == null)
         return specRegex(spec, output.*.name);
 
     var name_rule: ?[]const u8 = null;
@@ -297,7 +297,7 @@ export fn match_monitor_spec(spec_in: [*c]u8, m: *Monitor) callconv(.c) bool {
 
     var it = std.mem.splitSequence(u8, spec, "&&");
     while (it.next()) |token| {
-        const colon = std.mem.indexOfScalar(u8, token, ':') orelse continue;
+        const colon = std.mem.findScalar(u8, token, ':') orelse continue;
         const key = token[0..colon];
         const value = token[colon + 1 ..];
         if (std.mem.eql(u8, key, "name"))
@@ -750,7 +750,7 @@ test "device target monitor prefers rule matches" {
     c.server.selected_monitor = &other;
     stub_device_rule_valid = true;
     @memset(&stub_device_rule.monitor, 0);
-    std.mem.copyForwards(u8, stub_device_rule.monitor[0..4], "DP-1");
+    @memmove(stub_device_rule.monitor[0..4], "DP-1");
     try testing.expect(device_target_monitor(null) == &m);
 
     stub_device_rule.monitor[0] = 0;

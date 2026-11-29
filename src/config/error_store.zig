@@ -156,7 +156,7 @@ fn resetState() void {
 
 fn tmpdirFor(comptime tag: []const u8) ![:0]u8 {
     var tmpl: [64]u8 = undefined;
-    const used = std.fmt.bufPrintSentinel(
+    const used = std.mem.printSentinel(
         &tmpl,
         "/tmp/acwm-store-" ++ tag ++ "-{d}-XXXXXX",
         .{c.getpid()},
@@ -191,8 +191,7 @@ test "path prefers $XDG_RUNTIME_DIR/acwm and prepares it 0700" {
     _ = c.setenv("XDG_RUNTIME_DIR", tmp, 1);
 
     const path = std.mem.span(config_error_store_path());
-    const want_dir = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const want_dir = testing.allocator.printSentinel(
         "{s}/acwm/config-errors.log",
         .{tmp},
         0,
@@ -202,8 +201,7 @@ test "path prefers $XDG_RUNTIME_DIR/acwm and prepares it 0700" {
 
     // the /acwm dir was created and is a private dir owned by us
     var st: c.struct_stat = undefined;
-    const dir_z = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const dir_z = testing.allocator.printSentinel(
         "{s}/acwm",
         .{tmp},
         0,
@@ -220,8 +218,7 @@ test "loose-permission dir is tightened to 0700" {
     defer testing.allocator.free(tmp);
     _ = c.setenv("XDG_RUNTIME_DIR", tmp, 1);
 
-    const dir = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const dir = testing.allocator.printSentinel(
         "{s}/acwm",
         .{tmp},
         0,
@@ -318,8 +315,7 @@ test "O_NOFOLLOW refuses a symlinked store file" {
     defer testing.allocator.free(tmp);
     _ = c.setenv("XDG_RUNTIME_DIR", tmp, 1);
 
-    const dir = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const dir = testing.allocator.printSentinel(
         "{s}/acwm",
         .{tmp},
         0,
@@ -328,8 +324,7 @@ test "O_NOFOLLOW refuses a symlinked store file" {
     try testing.expectEqual(@as(c_int, 0), c.mkdir(dir.ptr, 0o700));
 
     // victim file + symlink in place of the store
-    const victim = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const victim = testing.allocator.printSentinel(
         "{s}/victim.txt",
         .{tmp},
         0,
@@ -339,8 +334,7 @@ test "O_NOFOLLOW refuses a symlinked store file" {
     _ = c.fputs("untouched", vf);
     _ = c.fclose(vf);
 
-    const link = std.fmt.allocPrintSentinel(
-        testing.allocator,
+    const link = testing.allocator.printSentinel(
         "{s}/acwm/config-errors.log",
         .{tmp},
         0,

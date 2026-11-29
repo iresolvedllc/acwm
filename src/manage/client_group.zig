@@ -185,7 +185,7 @@ export fn client_update_oldmonname_record(cl: ?*Client, m: ?*Monitor) void {
         return;
     const name = std.mem.span(@as([*:0]const u8, @ptrCast(mon.wlr_output.*.name)));
     const len = @min(name.len, client.oldmonname.len - 1);
-    std.mem.copyForwards(u8, client.oldmonname[0..len], name[0..len]);
+    @memmove(client.oldmonname[0..len], name[0..len]);
     client.oldmonname[len] = 0;
 }
 

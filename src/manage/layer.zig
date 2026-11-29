@@ -249,7 +249,7 @@ export fn handle_layer_surface_map(listener: [*c]c.struct_wl_listener, data: ?*a
 
     @memset(&l.mon.*.last_open_surface, 0);
     const copy_len = @min(namespace.len, l.mon.*.last_open_surface.len - 1);
-    std.mem.copyForwards(u8, l.mon.*.last_open_surface[0..copy_len], namespace[0..copy_len]);
+    @memmove(l.mon.*.last_open_surface[0..copy_len], namespace[0..copy_len]);
 
     get_layer_target_geometry(l, &l.geom);
 

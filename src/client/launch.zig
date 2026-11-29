@@ -3641,7 +3641,7 @@ fn acwm_launch_exec_parse(exec: [*c]const u8, name: [*c]const u8, desktop_path: 
     const subst_name = if (name != null) std.mem.span(name) else "";
     const subst_path = if (desktop_path != null) std.mem.span(desktop_path) else "";
 
-    var argv: std.ArrayListUnmanaged([*c]u8) = .empty;
+    var argv: std.ArrayList([*c]u8) = .empty;
     defer argv.deinit(client_allocator);
 
     var i: usize = 0;
@@ -3649,7 +3649,7 @@ fn acwm_launch_exec_parse(exec: [*c]const u8, name: [*c]const u8, desktop_path: 
         while (i < text.len and (text[i] == ' ' or text[i] == '\t')) i += 1;
         if (i >= text.len) break;
 
-        var token: std.ArrayListUnmanaged(u8) = .empty;
+        var token: std.ArrayList(u8) = .empty;
         defer token.deinit(client_allocator);
 
         while (i < text.len and text[i] != ' ' and text[i] != '\t') {
@@ -3703,7 +3703,7 @@ fn acwm_launch_exec_parse(exec: [*c]const u8, name: [*c]const u8, desktop_path: 
     return finishArgv(&argv);
 }
 
-fn finishArgv(argv: *std.ArrayListUnmanaged([*c]u8)) [*c][*c]u8 {
+fn finishArgv(argv: *std.ArrayList([*c]u8)) [*c][*c]u8 {
     if (argv.items.len == 0) return null;
     const out = client_allocator.alloc([*c]u8, argv.items.len + 1) catch return null;
     @memcpy(out[0..argv.items.len], argv.items);

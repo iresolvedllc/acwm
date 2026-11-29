@@ -16,7 +16,7 @@ fn capture(b: *std.Build, argv: []const []const u8) ?[]const u8 {
 fn cExe(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     name: []const u8,
 ) *std.Build.Step.Compile {
     const mod = b.createModule(.{
@@ -35,7 +35,7 @@ fn dupe(b: *std.Build, s: []const u8) []const u8 {
 fn addZigStub(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     compat_mod: *std.Build.Module,
     ffi_mod: *std.Build.Module,
     unit_tests: *std.Build.Step.Compile,
@@ -84,7 +84,7 @@ fn applyPkgConfig(
             (std.mem.endsWith(u8, tok, ".so") or std.mem.endsWith(u8, tok, ".a")))
         {
             // absolute library path (nix style): split into dir + lib name
-            const idx = std.mem.lastIndexOfScalar(u8, tok, '/') orelse continue;
+            const idx = std.mem.findScalarLast(u8, tok, '/') orelse continue;
             const dir = tok[0..idx];
             var name = tok[idx + 1 ..];
             if (std.mem.startsWith(u8, name, "lib"))

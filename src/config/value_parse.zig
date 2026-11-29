@@ -115,7 +115,7 @@ export fn trim_whitespace(str: ?[*:0]u8) void {
     if (start != 0) {
         if (end >= start) {
             const len = end - start + 1;
-            std.mem.copyForwards(u8, s[0..len], s[start .. start + len]);
+            @memmove(s[0..len], s[start .. start + len]);
             s[len] = 0;
         } else {
             // the string was entirely whitespace: start walked past `end`
@@ -131,7 +131,7 @@ export fn strip_quotes(str: ?[*:0]u8) void {
         (s[0] == '\'' and s[len - 1] == '\'')))
     {
         s[len - 1] = 0;
-        std.mem.copyForwards(u8, s[0 .. len - 1], s[1..len]);
+        @memmove(s[0 .. len - 1], s[1..len]);
         trim_whitespace(s);
     }
 }

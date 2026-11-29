@@ -147,7 +147,7 @@ export fn expand_config_variables(value: [*:0]const u8) callconv(.c) ?[*:0]u8 {
         var next: usize = 0;
 
         if (v[p] == '$' and p + 1 < v.len and v[p + 1] == '{') {
-            if (std.mem.indexOfScalarPos(u8, v, p + 2, '}')) |close| {
+            if (std.mem.findScalarPos(u8, v, p + 2, '}')) |close| {
                 name_start = p + 2;
                 name_len = close - (p + 2);
                 next = close + 1;

@@ -653,7 +653,7 @@ test "notify_client matches watcher target ids only" {
     ipc_notify_client(&cl);
 
     const msg = recvMsg(sv[1]);
-    try testing.expect(std.mem.indexOf(u8, msg, "\"id\":5") != null);
+    try testing.expect(std.mem.find(u8, msg, "\"id\":5") != null);
     try testing.expectEqualStrings("", recvMsg(sv_other[1]));
 }
 
@@ -682,8 +682,8 @@ test "notify_tags filters by monitor name" {
 
     ipc_notify_tags(&m);
     const msg = recvMsg(sv[1]);
-    try testing.expect(std.mem.indexOf(u8, msg, "\"monitor\":\"DP-1\"") != null);
-    try testing.expect(std.mem.indexOf(u8, msg, "\"tags\"") != null);
+    try testing.expect(std.mem.find(u8, msg, "\"monitor\":\"DP-1\"") != null);
+    try testing.expect(std.mem.find(u8, msg, "\"tags\"") != null);
 }
 
 test "notify_all_monitors and keymode produce their wrappers" {
@@ -713,12 +713,12 @@ test "notify_all_monitors and keymode produce their wrappers" {
 
     ipc_notify_all_monitors();
     const msg = recvMsg(sv[1]);
-    try testing.expect(std.mem.indexOf(u8, msg, "\"monitors\":[") != null);
+    try testing.expect(std.mem.find(u8, msg, "\"monitors\":[") != null);
 
     _ = snprintf(&c.server.key_mode.mode, c.server.key_mode.mode.len, "%s", "resize");
     ipc_notify_keymode();
     const msg2 = recvMsg(sv2[1]);
-    try testing.expect(std.mem.indexOf(u8, msg2, "\"keymode\":\"resize\"") != null);
+    try testing.expect(std.mem.find(u8, msg2, "\"keymode\":\"resize\"") != null);
 }
 
 test "remove_watch_client updates the device count and unlinks" {
@@ -773,5 +773,5 @@ test "printstatus emits the signal; handle_print_status dispatches" {
     _ = snprintf(&c.server.key_mode.mode, c.server.key_mode.mode.len, "%s", "default");
     var kind: c.uint = c.IPC_WATCH_KEYMODE;
     handle_print_status(null, &kind);
-    try testing.expect(std.mem.indexOf(u8, recvMsg(sv[1]), "\"keymode\":\"default\"") != null);
+    try testing.expect(std.mem.find(u8, recvMsg(sv[1]), "\"keymode\":\"default\"") != null);
 }

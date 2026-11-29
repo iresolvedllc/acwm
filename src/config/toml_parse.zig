@@ -78,7 +78,7 @@ fn trimWhitespace(buf: []u8) void {
     while (end > start and std.ascii.isWhitespace(buf[end - 1])) : (end -= 1) {}
     if (start > 0) {
         const n = end - start;
-        std.mem.copyForwards(u8, buf[0..n], buf[start..end]);
+        @memmove(buf[0..n], buf[start..end]);
         len = n;
     } else {
         len = end;
@@ -734,7 +734,7 @@ fn tomlStatementComplete(stmt: [*:0]const u8) bool {
         return n > 0 and s[n - 1] == ']';
     }
 
-    const eq = std.mem.indexOfScalar(u8, s, '=') orelse return true;
+    const eq = std.mem.findScalar(u8, s, '=') orelse return true;
 
     var depth: i32 = 0;
     var quote: u8 = 0;
@@ -790,7 +790,7 @@ fn tomlProcessStatement(
     if (section.skip)
         return true;
 
-    const eq = std.mem.indexOfScalar(u8, s, '=') orelse {
+    const eq = std.mem.findScalar(u8, s, '=') orelse {
         acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Invalid toml line format: \x1b[1m\x1b[31m%s\x1b[0m\n", stmt);
         report_config_line_error(full_path, line_number, stmt);
         return false;
@@ -808,7 +808,7 @@ fn tomlProcessStatement(
             (key[0] == '\'' and key[key_quoted - 1] == '\'')))
     {
         const inner = key_quoted - 2;
-        std.mem.copyForwards(u8, key[0..inner], key[1 .. 1 + inner]);
+        @memmove(key[0..inner], key[1 .. 1 + inner]);
         key[inner] = 0;
         key_quoted = inner;
     }

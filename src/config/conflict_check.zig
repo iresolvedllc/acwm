@@ -507,9 +507,9 @@ test "simple checker: same mode conflict with file/line report" {
     try testing.expect(check_mouse_binding_conflicts(&config));
     try testing.expectEqual(@as(c_int, 1), stub_error_count);
     const msg = lastError();
-    try testing.expect(std.mem.indexOf(u8, msg, "mousebind conflict in keymode default:") != null);
-    try testing.expect(std.mem.indexOf(u8, msg, "(built-in)") != null);
-    try testing.expect(std.mem.indexOf(u8, msg, "\"/etc/acwm/config.conf\", line 12") != null);
+    try testing.expect(std.mem.find(u8, msg, "mousebind conflict in keymode default:") != null);
+    try testing.expect(std.mem.find(u8, msg, "(built-in)") != null);
+    try testing.expect(std.mem.find(u8, msg, "\"/etc/acwm/config.conf\", line 12") != null);
 }
 
 test "simple checker: different modes do not conflict unless common" {
@@ -528,7 +528,7 @@ test "simple checker: different modes do not conflict unless common" {
 
     arr[1].iscommonmode = true;
     try testing.expect(check_mouse_binding_conflicts(&config));
-    try testing.expect(std.mem.indexOf(u8, lastError(), "keymode common:") != null);
+    try testing.expect(std.mem.find(u8, lastError(), "keymode common:") != null);
 }
 
 test "simple checker: single binding and gesture wrapper" {
@@ -562,9 +562,9 @@ test "keybind conflicts: built-ins filtered, grouping works, allowconflict opt-o
     try testing.expect(check_key_binding_conflicts(&config));
     try testing.expectEqual(@as(c_int, 1), stub_error_count);
     const msg = lastError();
-    try testing.expect(std.mem.indexOf(u8, msg, "Key binding conflict in keymode default:") != null);
-    try testing.expect(std.mem.indexOf(u8, msg, "line 5") != null);
-    try testing.expect(std.mem.indexOf(u8, msg, "line 7") != null);
+    try testing.expect(std.mem.find(u8, msg, "Key binding conflict in keymode default:") != null);
+    try testing.expect(std.mem.find(u8, msg, "line 5") != null);
+    try testing.expect(std.mem.find(u8, msg, "line 7") != null);
 
     // both allowconflict -> silent
     resetStub();
@@ -593,7 +593,7 @@ test "keybind conflicts: mode strings and common mode" {
 
     arr[1].iscommonmode = true;
     try testing.expect(check_key_binding_conflicts(&config));
-    try testing.expect(std.mem.indexOf(u8, lastError(), "keymode common:") != null);
+    try testing.expect(std.mem.find(u8, lastError(), "keymode common:") != null);
 }
 
 test "keybind conflicts: fewer than two user bindings short-circuit" {

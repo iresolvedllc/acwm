@@ -65,7 +65,7 @@ export fn get_parent_process(p: c.pid_t) callconv(.c) c.pid_t {
         return 0;
 
     var path_buf: [64]u8 = undefined;
-    const path = std.fmt.bufPrintSentinel(&path_buf, "/proc/{d}/stat", .{@as(u32, @intCast(p))}, 0) catch return 0;
+    const path = std.mem.printSentinel(&path_buf, "/proc/{d}/stat", .{@as(u32, @intCast(p))}, 0) catch return 0;
 
     const file = c.fopen(path.ptr, "r") orelse return 0;
     defer _ = c.fclose(file);
@@ -160,7 +160,7 @@ const layout_mappings = [_]LayoutMapping{
 };
 
 fn writeAbbr(abbr: [*c]u8, s: []const u8) void {
-    std.mem.copyForwards(u8, abbr[0..s.len], s);
+    @memmove(abbr[0..s.len], s);
     abbr[s.len] = 0;
 }
 
@@ -180,8 +180,8 @@ export fn get_layout_abbr(abbr: [*c]u8, full_name: [*c]const u8) callconv(.c) vo
         }
     }
 
-    const open = std.mem.lastIndexOfScalar(u8, name, '(');
-    const close = std.mem.lastIndexOfScalar(u8, name, ')');
+    const open = std.mem.findScalarLast(u8, name, '(');
+    const close = std.mem.findScalarLast(u8, name, ')');
     if (open != null and close != null and close.? > open.?) {
         const inner = name[open.? + 1 .. close.?];
         if (inner.len > 0 and inner.len <= 4) {

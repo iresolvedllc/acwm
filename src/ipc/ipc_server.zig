@@ -958,7 +958,7 @@ fn readMsg(fd: c_int) []const u8 {
 }
 
 fn expectContains(msg: []const u8, needle: []const u8) !void {
-    try testing.expect(std.mem.indexOf(u8, msg, needle) != null);
+    try testing.expect(std.mem.find(u8, msg, needle) != null);
 }
 
 fn makeClientState(fd: c_int) *ClientState {
@@ -991,7 +991,7 @@ test "handle_command answers version, keymode and unknown commands" {
     try expectContains(readMsg(sv[1]), "\"keymode\":\"resize\"");
 
     handle_command(sv[0], "bogus");
-    try testing.expect(std.mem.indexOf(u8, &stub_last_static_json, "unknown command") != null);
+    try testing.expect(std.mem.find(u8, &stub_last_static_json, "unknown command") != null);
 }
 
 test "handle_command reports tags, clients and focused client" {

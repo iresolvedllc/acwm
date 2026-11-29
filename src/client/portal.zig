@@ -48,7 +48,7 @@ var display: ?*wl.Display = null;
 var registry: ?*wl.Registry = null;
 var shm: ?*wl.Shm = null;
 var screencopy_manager: ?*zwlr.ScreencopyManagerV1 = null;
-var outputs: std.ArrayListUnmanaged(*PortalOutput) = .empty;
+var outputs: std.ArrayList(*PortalOutput) = .empty;
 var capture: Capture = .{};
 
 fn outputListener(output: *wl.Output, event: wl.Output.Event, data: *PortalOutput) void {
@@ -238,7 +238,7 @@ fn ipcGetCursorMonitor(buf: []u8) ?[]const u8 {
         const n = c.recv(fd, buf.ptr + got, buf.len - 1 - got, 0);
         if (n <= 0) break;
         got += @intCast(n);
-        if (std.mem.indexOfScalar(u8, buf[0..got], '\n') != null) break;
+        if (std.mem.findScalar(u8, buf[0..got], '\n') != null) break;
     }
     buf[got] = 0;
     const text = buf[0..got];
@@ -345,12 +345,12 @@ fn screenshotToUri() ?[:0]u8 {
         return null;
     }
     const runtime = std.mem.span(@as([*:0]const u8, @ptrCast(runtime_raw)));
-    var dir_buf: [std.fs.max_path_bytes]u8 = undefined;
-    const dir = std.fmt.bufPrintSentinel(&dir_buf, "{s}/acwm-portal", .{runtime}, 0) catch return null;
+    var dir_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const dir = std.mem.printSentinel(&dir_buf, "{s}/acwm-portal", .{runtime}, 0) catch return null;
     _ = c.mkdir(dir.ptr, 0o700);
 
-    var file_buf: [std.fs.max_path_bytes]u8 = undefined;
-    const file = std.fmt.bufPrintSentinel(
+    var file_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const file = std.mem.printSentinel(
         &file_buf,
         "{s}/screenshot-{d}-{d}.png",
         .{ std.mem.span(dir.ptr), c.time(null), c.getpid() },
@@ -358,7 +358,7 @@ fn screenshotToUri() ?[:0]u8 {
     ) catch return null;
 
     if (!captureToFile(file)) return null;
-    return std.fmt.allocPrintSentinel(allocator, "file://{s}", .{std.mem.span(file.ptr)}, 0) catch null;
+    return allocator.printSentinel("file://{s}", .{std.mem.span(file.ptr)}, 0) catch null;
 }
 
 const Vtable = extern struct {

@@ -10,7 +10,7 @@ extern "c" fn vsnprintf(
     buf: [*c]u8,
     size: usize,
     fmt: [*c]const u8,
-    ap: [*c]std.builtin.VaList,
+    ap: [*c]std.lang.VaList,
 ) c_int;
 
 const tag_error_color = "\x1b[1m\x1b[31m[ERROR]:\x1b[0m ";
@@ -49,7 +49,7 @@ fn emit(
     file: [*:0]const u8,
     line: c_int,
     fmt: [*:0]const u8,
-    ap: *std.builtin.VaList,
+    ap: *std.lang.VaList,
 ) void {
     var message: [4096]u8 = undefined;
     const n = vsnprintf(&message, message.len, fmt, @ptrCast(ap));
@@ -61,7 +61,7 @@ fn emit(
 
     if (log) {
         var full: [4096 + 32]u8 = undefined;
-        const prefixed = std.fmt.bufPrintSentinel(
+        const prefixed = std.mem.printSentinel(
             &full,
             "[{s}:{d}] {s}",
             .{ std.mem.span(file), line, text },
@@ -80,7 +80,7 @@ fn emit(
 
     if (c.config_error_store_active()) {
         var full: [4096 + 32]u8 = undefined;
-        const tagged_text = std.fmt.bufPrintSentinel(
+        const tagged_text = std.mem.printSentinel(
             &full,
             "{s}{s}",
             .{ if (tagged) plainTag(verbosity) else "", text },
