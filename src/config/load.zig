@@ -80,6 +80,12 @@ export var default_jump_labels: [26:0]u8 = "HJKLASDFGQWERTYUIOPZXCVBNM".*;
 var file_paths: ?[*]?[*:0]u8 = null;
 var file_paths_count: c_int = 0;
 var current_file_index: c_int = -1;
+var config_include_depth: c_int = 0;
+
+/// Upper bound for `source`/`source_optional` nesting: a config that
+/// sources itself would otherwise recurse until the stack dies, on every
+/// parse and every hot reload.
+const CONFIG_INCLUDE_DEPTH_MAX: c_int = 16;
 
 const MOD_CTRL: u32 = @intCast(c.WLR_MODIFIER_CTRL);
 const MOD_ALT: u32 = @intCast(c.WLR_MODIFIER_ALT);
@@ -223,6 +229,13 @@ export fn parse_config_file(config_arg: *c.Config, file_path: [*:0]const u8, mus
     var full_path: [1024]u8 = undefined;
     if (!resolveConfigPath(file_path, &full_path, full_path.len))
         return false;
+
+    if (config_include_depth >= CONFIG_INCLUDE_DEPTH_MAX) {
+        acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Config include depth limit (%d) reached at: \x1b[1m\x1b[31m%s\x1b[0m\n", @as(c_int, CONFIG_INCLUDE_DEPTH_MAX), file_path);
+        return false;
+    }
+    config_include_depth += 1;
+    defer config_include_depth -= 1;
 
     const file = fopen(@ptrCast(&full_path), "r");
 

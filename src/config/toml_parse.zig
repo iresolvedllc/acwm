@@ -205,7 +205,16 @@ fn tomlForeachArrayElement(p_in: [*:0]const u8, func: ElemFn, ctx: *anyopaque) b
                     elem[el] = ch;
                     el += 1;
                 }
+                // Consume the escaped character together with its
+                // backslash and skip the terminator check: `\"` must not
+                // close the string (mirrors tomlStatementComplete, which
+                // handles the same sequence correctly).
                 p += 1;
+                if (el + 1 < elem.len) {
+                    elem[el] = p[0];
+                    el += 1;
+                }
+                continue;
             }
             if (el + 1 < elem.len) {
                 elem[el] = p[0];

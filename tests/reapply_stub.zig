@@ -754,8 +754,10 @@ pub export fn config_error_nag_update() void {}
 
 pub export fn parse_config() bool {
     stub_parse_config_calls += 1;
-    return true;
+    return stub_parse_config_result;
 }
+
+pub export var stub_parse_config_result: bool = true;
 
 pub export fn wlr_scene_rect_set_color(arg_rect: [*c]struct_wlr_scene_rect, arg_color: [*c]const f32) void {
     var rect = arg_rect;

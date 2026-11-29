@@ -205,9 +205,30 @@ fn addDirWatch(dir: [*:0]const u8) void {
     if (wd < 0)
         return;
 
+    // strdup can fail: without the stored dir string the entry is
+    // unreadable (later .? unwraps would deref null), so release the
+    // watch descriptor and bail instead of recording a broken entry.
+    const copy = strdup(dir) orelse {
+        _ = inotify_rm_watch(inotify_fd, wd);
+        return;
+    };
     dir_watches.?[@intCast(dir_watches_count)].wd = wd;
-    dir_watches.?[@intCast(dir_watches_count)].dir = strdup(dir);
+    dir_watches.?[@intCast(dir_watches_count)].dir = copy;
     dir_watches_count += 1;
+}
+
+/// Drops the tracker entry for a watch descriptor the kernel already
+/// killed (IN_IGNORED after the directory was deleted or moved), so a
+/// later sync can re-establish the watch instead of skipping a directory
+/// that still "looks watched".
+fn removeDirWatch(wd: c_int) void {
+    const index = findDirWatch(wd) orelse return;
+    free(@ptrCast(dir_watches.?[index].dir));
+    const remaining = dir_watches_count - 1;
+    var i: usize = @intCast(index);
+    while (i < @as(usize, @intCast(remaining))) : (i += 1)
+        dir_watches.?[i] = dir_watches.?[i + 1];
+    dir_watches_count = remaining;
 }
 
 fn findDirWatch(wd: c_int) ?usize {
@@ -268,8 +289,17 @@ fn onInotifyEvent(fd: c_int, mask: u32, data: ?*anyopaque) callconv(.c) c_int {
         const total: usize = @intCast(len);
         while (offset + @sizeOf(c.struct_inotify_event) <= total) {
             const event: *const c.struct_inotify_event = @ptrCast(@alignCast(buffer[offset..].ptr));
-            if (eventMatches(event))
+            if ((event.mask & (c.IN_IGNORED | c.IN_DELETE_SELF)) != 0) {
+                // The kernel killed the watch (directory deleted or
+                // replaced). Drop the stale tracker entry, re-establish
+                // every watch, and run a stat pass so a recreated
+                // directory is picked up without a manual reload.
+                removeDirWatch(@intCast(event.wd));
+                backendSync();
+                scheduleCheck();
+            } else if (eventMatches(event)) {
                 pending = true;
+            }
             offset += @sizeOf(c.struct_inotify_event) + event.len;
         }
     }

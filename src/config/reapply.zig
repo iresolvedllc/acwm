@@ -220,14 +220,13 @@ export fn reapply_tagrule() callconv(.c) void {
 // reset paths
 // ---------------------------------------------------------------------------
 
-export fn reset_option() callconv(.c) void {
+fn resetOptionCore() void {
     init_baked_points();
     pointer_cursor_activity();
     reset_keyboard_layout();
     reset_blur_params();
     set_env_without_display();
     set_env_display();
-    run_exec();
 
     reapply_cursor_style();
     reapply_property();
@@ -247,6 +246,11 @@ export fn reset_option() callconv(.c) void {
         if (output(m).*.enabled)
             arrange(m, false, false);
     }
+}
+
+export fn reset_option() callconv(.c) void {
+    resetOptionCore();
+    run_exec();
 }
 
 export fn reset_blur_params() callconv(.c) void {
@@ -617,9 +621,15 @@ export fn reset_tag(old_tag_num: c_int) callconv(.c) void {
 export fn reload_config(arg: ?*const c.Arg) callconv(.c) i32 {
     _ = arg;
     const old_tag_num = c.config.tag_num;
-    _ = parse_config();
+    const ok = parse_config();
     reset_tag(old_tag_num);
-    reset_option();
+    // parse_config rebuilds the live config in place as it parses, so the
+    // half-applied state still has to be pushed to the session; but a
+    // failed parse must not fire the exec commands of the partially read
+    // file.
+    resetOptionCore();
+    if (ok)
+        run_exec();
     update_seat_capabilities();
     apply_primary_selection();
     bar_config_reload();
@@ -641,6 +651,7 @@ extern var stub_configure_pointer_calls: c_int;
 extern var stub_client_property_calls: c_int;
 extern var stub_arrange_calls: c_int;
 extern var stub_parse_config_calls: c_int;
+extern var stub_parse_config_result: bool;
 extern var stub_update_seat_calls: c_int;
 extern var stub_primary_selection_calls: c_int;
 extern var stub_bar_reload_calls: c_int;
@@ -1028,4 +1039,21 @@ test "reload_config runs the reload steps in order" {
     try testing.expectEqual(@as(c_int, 1), stub_printstatus_calls);
     try testing.expectEqual(@as(c_int, 1), stub_watcher_update_calls);
     try testing.expectEqual(@as(c_int, 1), stub_idle_rearm_calls);
+}
+
+test "reload_config skips exec commands when the parse failed" {
+    c.config = std.mem.zeroes(c.Config);
+    c.config.tag_num = 9;
+    var execs: [1]?[*:0]u8 = .{strdup("foot")};
+    c.config.exec = @ptrCast(&execs);
+    c.config.exec_count = 1;
+    resetStub();
+    stub_parse_config_result = false;
+    defer stub_parse_config_result = true;
+
+    _ = reload_config(null);
+    // the half-parsed config is still applied, but its exec lines never run
+    try testing.expectEqual(@as(c_int, 0), stub_spawn_calls);
+    try testing.expectEqual(@as(c_int, 1), stub_bar_reload_calls);
+    try testing.expectEqual(@as(c_int, 1), stub_update_seat_calls);
 }
