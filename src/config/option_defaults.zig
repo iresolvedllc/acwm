@@ -571,7 +571,10 @@ fn setVal(dst: anytype, comptime v: Val) void {
 fn truncToI32(x: f32) i32 {
     if (std.math.isNan(x))
         return std.math.minInt(i32);
-    const clamped = @min(@max(x, -2147483648.0), 2147483647.0);
+    // Clamp in f64: coerced to f32, 2147483647.0 rounds up to 2^31, so the
+    // clamp let exactly-out-of-range values through and @intFromFloat
+    // trapped instead of saturating as documented.
+    const clamped = @min(@max(@as(f64, x), -2147483648.0), 2147483647.0);
     return @intFromFloat(clamped);
 }
 
@@ -754,6 +757,19 @@ test "override_config upper edges for floats and doubles" {
     try testing.expect(c.config.mouse_accel_speed == 1.0);
     try testing.expect(c.config.edge_scroller_focus_allow_speed == 1000.0);
     try testing.expect(c.config.zoom_initial_ratio == 1.0);
+}
+
+test "override_config saturates out-of-i32-range float clamps" {
+    c.config = std.mem.zeroes(c.Config);
+
+    // Regression: as f32 the 2147483647.0 clamp literal rounds up to 2^31,
+    // so values >= 2^31 survived the clamp and the float->int cast trapped.
+    // They must saturate into the clamp table like every other input.
+    c.config.blur_params.radius = 4.0e9;
+    c.config.shadows_blur = -4.0e9;
+    override_config();
+    try testing.expectEqual(@as(f32, 100.0), c.config.blur_params.radius);
+    try testing.expectEqual(@as(f32, 0.0), c.config.shadows_blur);
 }
 
 test "update_global_var derives the tag mask" {
