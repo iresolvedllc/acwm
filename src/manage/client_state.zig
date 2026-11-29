@@ -335,13 +335,19 @@ export fn client_set_size_bound(cl: *Client) callconv(.c) void {
         const max_h = roundI32(@as(f32, @floatFromInt(hints.*.max_height)) / scale);
         const bw: i32 = @intCast(cl.bw);
 
-        if (@as(u32, @intCast(cl.geom.width - 2 * bw)) < @as(u32, @intCast(min_w)) and min_w > 0)
+        // The C twin casts the inner size to uint32_t, which wraps when
+        // geom is smaller than the borders: the min clamp is then skipped
+        // and the max clamp fires. Mirror that with wrapping arithmetic —
+        // a checked @intCast of a negative value would trap in safe builds.
+        const inner_w: u32 = @as(u32, @bitCast(cl.geom.width)) -% @as(u32, @intCast(2 * bw));
+        const inner_h: u32 = @as(u32, @bitCast(cl.geom.height)) -% @as(u32, @intCast(2 * bw));
+        if (inner_w < @as(u32, @intCast(min_w)) and min_w > 0)
             cl.geom.width = min_w + 2 * bw;
-        if (@as(u32, @intCast(cl.geom.height - 2 * bw)) < @as(u32, @intCast(min_h)) and min_h > 0)
+        if (inner_h < @as(u32, @intCast(min_h)) and min_h > 0)
             cl.geom.height = min_h + 2 * bw;
-        if (@as(u32, @intCast(cl.geom.width - 2 * bw)) > @as(u32, @intCast(max_w)) and max_w > 0)
+        if (inner_w > @as(u32, @intCast(max_w)) and max_w > 0)
             cl.geom.width = max_w + 2 * bw;
-        if (@as(u32, @intCast(cl.geom.height - 2 * bw)) > @as(u32, @intCast(max_h)) and max_h > 0)
+        if (inner_h > @as(u32, @intCast(max_h)) and max_h > 0)
             cl.geom.height = max_h + 2 * bw;
         return;
     }
@@ -349,13 +355,15 @@ export fn client_set_size_bound(cl: *Client) callconv(.c) void {
     const toplevel = tbl(cl) orelse return;
     const state = toplevel.*.current;
     const bw: i32 = @intCast(cl.bw);
-    if (@as(u32, @intCast(cl.geom.width - 2 * bw)) < state.min_width and state.min_width > 0)
+    const inner_w: u32 = @as(u32, @bitCast(cl.geom.width)) -% @as(u32, @intCast(2 * bw));
+    const inner_h: u32 = @as(u32, @bitCast(cl.geom.height)) -% @as(u32, @intCast(2 * bw));
+    if (inner_w < state.min_width and state.min_width > 0)
         cl.geom.width = @as(i32, @intCast(state.min_width)) + 2 * bw;
-    if (@as(u32, @intCast(cl.geom.height - 2 * bw)) < state.min_height and state.min_height > 0)
+    if (inner_h < state.min_height and state.min_height > 0)
         cl.geom.height = @as(i32, @intCast(state.min_height)) + 2 * bw;
-    if (@as(u32, @intCast(cl.geom.width - 2 * bw)) > state.max_width and state.max_width > 0)
+    if (inner_w > state.max_width and state.max_width > 0)
         cl.geom.width = @as(i32, @intCast(state.max_width)) + 2 * bw;
-    if (@as(u32, @intCast(cl.geom.height - 2 * bw)) > state.max_height and state.max_height > 0)
+    if (inner_h > state.max_height and state.max_height > 0)
         cl.geom.height = @as(i32, @intCast(state.max_height)) + 2 * bw;
 }
 
@@ -747,6 +755,14 @@ test "size bounds clamp xdg and scaled x11 windows" {
     try testing.expectEqual(@as(i32, 402), cl.geom.width);
     try testing.expectEqual(@as(i32, 302), cl.geom.height);
 
+    // Crash regression: at xdg initial_commit geom is still all zero, so
+    // the inner size is negative. The C twin wraps it through uint32_t and
+    // falls to the max clamp; the checked cast used to trap instead.
+    cl.geom = .{ .x = 0, .y = 0, .width = 0, .height = 0 };
+    client_set_size_bound(&cl);
+    try testing.expectEqual(@as(i32, 402), cl.geom.width);
+    try testing.expectEqual(@as(i32, 302), cl.geom.height);
+
     resetStateWorld();
     var xs: c.struct_wlr_xwayland_surface = std.mem.zeroes(c.struct_wlr_xwayland_surface);
     x11Client(&cl, &xs);
@@ -763,6 +779,11 @@ test "size bounds clamp xdg and scaled x11 windows" {
     try testing.expectEqual(@as(i32, 102), cl.geom.width);
     try testing.expectEqual(@as(i32, 52), cl.geom.height);
     cl.geom = .{ .x = 0, .y = 0, .width = 1000, .height = 1000 };
+    client_set_size_bound(&cl);
+    try testing.expectEqual(@as(i32, 202), cl.geom.width);
+    try testing.expectEqual(@as(i32, 152), cl.geom.height);
+
+    cl.geom = .{ .x = 0, .y = 0, .width = 0, .height = 0 };
     client_set_size_bound(&cl);
     try testing.expectEqual(@as(i32, 202), cl.geom.width);
     try testing.expectEqual(@as(i32, 152), cl.geom.height);
