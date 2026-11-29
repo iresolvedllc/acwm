@@ -80,6 +80,17 @@ fn unpairedXY() void {
 }
 
 /// C entry point (tri-state: 1 applied, -1 invalid value, 0 not ours).
+/// A rejected rule is not appended and its slot is re-zeroed by the next
+/// attempt, so the strdup'd identity strings taken during the parse are
+/// released here instead of leaking.
+fn freeRuleStrings(r: anytype) void {
+    free(@ptrCast(@constCast(r.name)));
+    free(@ptrCast(@constCast(r.make)));
+    free(@ptrCast(@constCast(r.model)));
+    free(@ptrCast(@constCast(r.serial)));
+    free(@ptrCast(@constCast(r.icc)));
+}
+
 export fn acwm_config_apply_monitor_rule(
     config: ?*c.Config,
     key: [*:0]const u8,
@@ -191,6 +202,7 @@ export fn acwm_config_apply_monitor_rule(
 
     if (r.name == null and r.make == null and r.model == null and r.serial == null) {
         noIdentity();
+        freeRuleStrings(r);
         return -1;
     }
 
@@ -199,16 +211,19 @@ export fn acwm_config_apply_monitor_rule(
     const has_refresh = r.refresh > 0.0;
     if (has_width != has_height or has_width != has_refresh) {
         incompleteSize();
+        freeRuleStrings(r);
         return -1;
     }
 
     if (r.custom != 0 and !has_width) {
         customWithoutSize();
+        freeRuleStrings(r);
         return -1;
     }
 
     if ((r.x == INT32_MAX) != (r.y == INT32_MAX)) {
         unpairedXY();
+        freeRuleStrings(r);
         return -1;
     }
 

@@ -486,7 +486,12 @@ fn tomlSectionBegin(
         } else {
             const flag = tomlBindFlagChar(tok);
             if (flag == 0) {
-                acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Unknown bind flag: \x1b[1m\x1b[31m%s\x1b[0m\n", zc(@constCast(tok.ptr[0..tok.len])));
+                // Copy the token before printing: casting the subslice
+                // pointer to [*:0] makes %s run past the token to the
+                // buffer's NUL, quoting the wrong text in the error nag.
+                var tok_buf: [40]u8 = undefined;
+                setTrunc(&tok_buf, tok, tok_buf.len - 1);
+                acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Unknown bind flag: \x1b[1m\x1b[31m%s\x1b[0m\n", zc(&tok_buf));
                 report_config_line_error(full_path, line_number, stmt);
                 section.skip = true;
                 return false;
@@ -501,7 +506,9 @@ fn tomlSectionBegin(
     }
 
     if (depth == 0) {
-        acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Bind keymode is required, e.g. \x1b[1m\x1b[31m[%s.default]\x1b[0m\n", zc(@constCast(b.ptr[0..b.len])));
+        var b_buf: [40]u8 = undefined;
+        setTrunc(&b_buf, b.ptr[0..b.len], b_buf.len - 1);
+        acwm_error_impl(false, WLR_ERROR, @src().file, @src().line, "Bind keymode is required, e.g. \x1b[1m\x1b[31m[%s.default]\x1b[0m\n", zc(&b_buf));
         report_config_line_error(full_path, line_number, stmt);
         section.skip = true;
         return false;

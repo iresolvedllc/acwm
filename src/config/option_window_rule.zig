@@ -296,8 +296,16 @@ export fn acwm_config_apply_window_rule(
                 if (!matched and eq(attr, row.key)) {
                     matched = true;
                     const rc = applyRow(r, row, val);
-                    if (rc == -2)
-                        return -1; // hard abort: rule not appended
+                    if (rc == -2) {
+                        // Hard abort: the rule is not appended, and its
+                        // slot gets re-zeroed by the next attempt, so the
+                        // strdup'd strings taken so far leak unless they
+                        // are released here.
+                        c.free(@ptrCast(@constCast(r.title)));
+                        c.free(@ptrCast(@constCast(r.id)));
+                        c.free(@ptrCast(@constCast(r.monitor)));
+                        return -1; // rule not appended
+                    }
                 }
             }
             if (!matched) {

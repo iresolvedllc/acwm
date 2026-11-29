@@ -20,6 +20,11 @@ const c = @import("cc");
 
 const WLR_INFO: c_uint = 2;
 
+/// Upper bound for the pairwise conflict scans: parsing enough bindings
+/// to exceed this is already pathological, and the O(n²) checks run on
+/// the wayland event loop.
+const CONFLICT_CHECK_MAX: usize = 4096;
+
 const MOD_LOGO: u32 = @intCast(c.WLR_MODIFIER_LOGO);
 const MOD_CTRL: u32 = @intCast(c.WLR_MODIFIER_CTRL);
 const MOD_ALT: u32 = @intCast(c.WLR_MODIFIER_ALT);
@@ -243,10 +248,15 @@ export fn check_simple_binding_conflicts(
     const is_same = same_key_fn orelse return false;
     const meta_of = get_meta orelse return false;
 
+    // A pathological config (tens of thousands of bindings) would turn
+    // the pairwise scan into minutes on the event loop. Cap the checked
+    // population; a parse that large is already pathological.
+    const checked = @min(count, CONFLICT_CHECK_MAX);
+
     var i: usize = 0;
-    while (i < count) : (i += 1) {
+    while (i < checked) : (i += 1) {
         var j: usize = i + 1;
-        while (j < count) : (j += 1) {
+        while (j < checked) : (j += 1) {
             const ea = base + i * elem_size;
             const eb = base + j * elem_size;
             if (!is_same(ea, eb))
@@ -317,14 +327,16 @@ export fn check_key_binding_conflicts(config: *c.Config) callconv(.c) bool {
     if (n < 2)
         return false;
 
-    // Copies user-defined bindings (line number > 0).
-    const raw = c.malloc(n * @sizeOf(c.KeyBinding)) orelse return false;
+    // Copies user-defined bindings (line number > 0), bounded so a
+    // pathological config cannot turn the grouped pairwise check into a
+    // session freeze inside the event loop.
+    const raw = c.malloc(@min(n, CONFLICT_CHECK_MAX) * @sizeOf(c.KeyBinding)) orelse return false;
     defer c.free(raw);
     const binds: [*]c.KeyBinding = @ptrCast(@alignCast(raw));
 
     var count: usize = 0;
     var i: usize = 0;
-    while (i < n) : (i += 1) {
+    while (i < n and count < CONFLICT_CHECK_MAX) : (i += 1) {
         if (config.key_bindings[i].line_number > 0) {
             binds[count] = config.key_bindings[i];
             count += 1;

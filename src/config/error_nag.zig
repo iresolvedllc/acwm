@@ -315,7 +315,7 @@ fn nagPipeText(fd: c_int) void {
             continue;
         const n = strlen(@ptrCast(&buffer));
         _ = write(fd, &buffer, n);
-        if (buffer[n - 1] != '\n')
+        if (n > 0 and buffer[n - 1] != '\n')
             _ = write(fd, "\n", 1);
         shown += 1;
     }

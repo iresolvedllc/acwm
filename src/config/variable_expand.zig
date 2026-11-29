@@ -123,6 +123,14 @@ const GrowBuf = struct {
     }
 };
 
+/// Append failures are realloc OOM: the partially built buffer has no
+/// other owner, so release it instead of leaking up to a few MB.
+fn growBufFail(g: *GrowBuf) ?[*:0]u8 {
+    free(@ptrCast(g.buf));
+    g.buf = null;
+    return null;
+}
+
 /// The caller owns the returned string (malloc'd, C free contract).
 export fn expand_config_variables(value: [*:0]const u8) callconv(.c) ?[*:0]u8 {
     var g = GrowBuf{ .cap = std.mem.len(value) + 1 };
@@ -164,18 +172,18 @@ export fn expand_config_variables(value: [*:0]const u8) callconv(.c) ?[*:0]u8 {
             if (findConfigVar(var_name_z)) |var_| {
                 const val = std.mem.span(@as([*:0]const u8, @ptrCast(var_.value)));
                 if (!g.append(val))
-                    return null;
+                    return growBufFail(&g);
                 p = next;
                 continue;
             }
             if (!g.append(v[p..next]))
-                return null;
+                return growBufFail(&g);
             p = next;
             continue;
         }
 
         if (!g.append(v[p .. p + 1]))
-            return null;
+            return growBufFail(&g);
         p += 1;
     }
     return @ptrCast(g.buf);

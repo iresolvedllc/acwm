@@ -178,7 +178,9 @@ export fn parse_double_array(
             acwm_error_impl(false, WLR_ERROR, "value_parse.zig", 0, "Invalid number in array: \x1b[1m\x1b[31m%s\x1b[0m\n", token.?);
             return -1;
         }
-        if (val < 0.0) {
+        if (!(val >= 0.0)) {
+            // Also rejects NaN: `val < 0.0` let it through into the
+            // animation curve arrays, where it poisoned every sample.
             acwm_error_impl(false, WLR_ERROR, "value_parse.zig", 0, "Invalid number in array (must be non-negative): \x1b[1m\x1b[31m%s\x1b[0m\n", token.?);
             return -1;
         }

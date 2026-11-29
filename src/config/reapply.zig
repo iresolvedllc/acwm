@@ -587,7 +587,11 @@ export fn parse_tagrule(m: *c.Monitor) callconv(.c) void {
 
 export fn reset_tag(old_tag_num: c_int) callconv(.c) void {
     if (c.config.tag_num != old_tag_num) {
-        const last_tag_mask: u32 = @as(u32, 1) << @intCast(c.config.tag_num - 1);
+        // A failed early parse can leave the zeroed config behind
+        // (tag_num == 0) while old_tag_num was valid; shifting by -1
+        // would trap, so a degenerate tag count just keeps tag 1.
+        const tag_num: u32 = if (c.config.tag_num < 1) 1 else @intCast(c.config.tag_num);
+        const last_tag_mask: u32 = @as(u32, 1) << @intCast(tag_num - 1);
 
         var pos = c.server.clients.next;
         var head = listHead(&c.server.clients);
