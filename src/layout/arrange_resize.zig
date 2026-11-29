@@ -212,10 +212,10 @@ fn maybeArrange(m: *Monitor, isdrag: bool, time: u32) void {
         return;
     }
     if (c.server.last_apply_drag_time == 0 or
-        time -% @as(u32, @bitCast(c.server.last_apply_drag_time)) >= drag_refresh_interval_ms(m))
+        time -% c.server.last_apply_drag_time >= drag_refresh_interval_ms(m))
     {
         arrange(m, false, false);
-        c.server.last_apply_drag_time = @intCast(time);
+        c.server.last_apply_drag_time = time;
     }
 }
 
@@ -577,10 +577,10 @@ export fn resize_tile_dwindle(
         return;
     }
     if (c.server.last_apply_drag_time == 0 or
-        time -% @as(u32, @bitCast(c.server.last_apply_drag_time)) >= drag_refresh_interval_ms(m))
+        time -% c.server.last_apply_drag_time >= drag_refresh_interval_ms(m))
     {
         dwindle_resize_client(m, gc);
-        c.server.last_apply_drag_time = @intCast(time);
+        c.server.last_apply_drag_time = time;
     }
 }
 
@@ -1263,7 +1263,7 @@ test "master drag captures the initial ratio and throttles arrange" {
     resize_tile_master_horizontal(&gc, true, 0, 0, 10, c.TILE);
     try approx(0.525, @floatCast(gc.master_mfact_per));
     try testing.expectEqual(@as(c_int, 1), stub_arrange_calls);
-    try testing.expectEqual(@as(i32, 10), c.server.last_apply_drag_time);
+    try testing.expectEqual(@as(u32, 10), c.server.last_apply_drag_time);
 }
 
 test "resize_tile_grid_fair adjusts both adjacent column weights" {
@@ -1314,7 +1314,7 @@ test "resize_tile_client dispatches by layout id" {
 
     resize_tile_client(&gc, true, 0, 0, 7);
     try testing.expectEqual(@as(c_int, 1), stub_dwindle_calls);
-    try testing.expectEqual(@as(i32, 7), c.server.last_apply_drag_time);
+    try testing.expectEqual(@as(u32, 7), c.server.last_apply_drag_time);
 
     gc.isfullscreen = 1;
     resize_tile_client(&gc, false, 0, 0, 0);
@@ -1382,5 +1382,5 @@ test "scroller drag captures state and applies cursor movement" {
     try approx(0.55, head.scroller_proportion);
     try approx(0.5, curnode.scroller_stack_proportion);
     try testing.expectEqual(@as(c_int, 1), stub_arrange_calls);
-    try testing.expectEqual(@as(i32, 20), c.server.last_apply_drag_time);
+    try testing.expectEqual(@as(u32, 20), c.server.last_apply_drag_time);
 }

@@ -137,8 +137,12 @@ export fn get_now_in_ms() callconv(.c) u32 {
 }
 
 export fn timespec_to_ms(ts: *c.struct_timespec) callconv(.c) u32 {
-    return @as(u32, @intCast(ts.tv_sec)) * 1000 +
-        @as(u32, @intCast(@divTrunc(ts.tv_nsec, 1000000)));
+    // The monotonic clock passes u32 milliseconds after ~49.7 days; keep
+    // C's uint32_t wrap semantics instead of overflowing the multiply
+    // inside the u32 domain.
+    const ms: u64 = @as(u64, @intCast(ts.tv_sec)) * 1000 +
+        @as(u64, @intCast(@divTrunc(ts.tv_nsec, 1000000)));
+    return @truncate(ms);
 }
 
 fn joinStringsInner(arr: [*c][*c]u8, suffix: [*:0]const u8, sep: [*:0]const u8) ?[*:0]u8 {

@@ -594,10 +594,10 @@ export fn pointer_process_motion(time: u32, device: [*c]c.struct_wlr_input_devic
         if (c.server.grab_client.*.isfloating != 0) {
             c.server.grab_client.*.iscustomsize = 1;
             if (c.server.last_apply_drag_time == 0 or
-                time - @as(u32, @intCast(c.server.last_apply_drag_time)) >= drag_refresh_interval_ms(c.server.grab_client.*.mon))
+                time -% c.server.last_apply_drag_time >= drag_refresh_interval_ms(c.server.grab_client.*.mon))
             {
                 pointer_resize_floating_window(c.server.grab_client, c.server.cursor.*.x, c.server.cursor.*.y);
-                c.server.last_apply_drag_time = @intCast(time);
+                c.server.last_apply_drag_time = time;
             }
             return;
         } else {
@@ -665,7 +665,11 @@ export fn pointer_focus(cl: [*c]Client, surface: [*c]c.struct_wlr_surface, sx_in
     if (time == 0) {
         var now: c.struct_timespec = undefined;
         _ = c.clock_gettime(c.CLOCK_MONOTONIC, &now);
-        time = @intCast(now.tv_sec * 1000 + @divTrunc(now.tv_nsec, 1000000));
+        // The monotonic clock passes u32 milliseconds after ~49.7 days;
+        // C's uint32_t conversion wraps, so truncate instead of casting
+        // (which would trap in safe builds).
+        const ms: i64 = now.tv_sec * 1000 + @divTrunc(now.tv_nsec, 1000000);
+        time = @truncate(@as(u64, @bitCast(ms)));
     }
 
     const scale = pointer_surface_scale(cl);

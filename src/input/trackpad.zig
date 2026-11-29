@@ -729,7 +729,7 @@ fn swipeDriveEnd() void {
             var target: [*c]Client = null;
             _ = swipeDrivePanTarget(m, offset, &target);
 
-            const dur = swipe_drive.last_time - swipe_drive.first_time;
+            const dur = swipe_drive.last_time -% swipe_drive.first_time;
             const speed_hit = swipe_drive.speed_points > 0 and
                 swipe_drive.avg_speed >= c.config.gesture_swipe_min_speed_to_force;
             const quick_hit = swipe_drive.speed_points > 0 and dur <= SWIPE_FLICK_MAX_MS;
@@ -780,7 +780,7 @@ fn swipeDriveEnd() void {
         if (p < 0) p = 0;
         if (p > 1) p = 1;
 
-        const dur = swipe_drive.last_time - swipe_drive.first_time;
+        const dur = swipe_drive.last_time -% swipe_drive.first_time;
         const flick = swipe_drive.speed_points > 0 and
             delta >= swipe_drive.max_delta - SWIPE_LOCK_DISTANCE and
             (swipe_drive.avg_speed >= c.config.gesture_swipe_min_speed_to_force or
