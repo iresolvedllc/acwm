@@ -195,6 +195,11 @@ export fn sanitize_string(str: [*:0]u8) callconv(.c) [*:0]u8 {
     while (str[i] != 0 and !isprintChar(str[i]))
         i += 1;
     var result = str + i;
+    // The token was entirely non-printable: nothing remains to trim, and
+    // len-1 would underflow — a backwards scan over unrelated heap memory
+    // ending in a stray NUL store in ReleaseFast.
+    if (std.mem.len(result) == 0)
+        return result;
 
     var end: usize = std.mem.len(result) - 1;
     while (end > 0 and !isprintChar(result[end]))
@@ -338,7 +343,15 @@ export fn parse_fold_state(str: [*:0]const u8) callconv(.c) i32 {
 
 /// atoi: strtol base 10, no error reporting.
 fn atoi_c(s: [*:0]const u8) i32 {
-    return @intCast(strtol(s, null, 10));
+    // strtol clamps out-of-range input to LONG_MAX/LONG_MIN; the C twin's
+    // (int) cast then truncates. Config values are hostile input, so
+    // saturate into the i32 domain and the cast can never trap.
+    const n = strtol(s, null, 10);
+    if (n > std.math.maxInt(i32))
+        return std.math.maxInt(i32);
+    if (n < std.math.minInt(i32))
+        return std.math.minInt(i32);
+    return @intCast(n);
 }
 
 export fn parse_tag_mask(str: [*:0]u8) callconv(.c) u32 {
@@ -383,8 +396,17 @@ fn cstr(s: []const u8) [:0]u8 {
     return b;
 }
 
-test "trim_whitespace" {
-    const a = cstr("  hello world  ");
+test "sanitize_string keeps an all-unprintable token empty" {
+    // Regression: scanning past every non-printable byte can leave the
+    // remaining string empty; len-1 used to underflow and, in ReleaseFast,
+    // scan backwards over unrelated heap memory before storing a NUL.
+    const buf = cstr("\x01\x02\x03");
+    defer testing.allocator.free(buf);
+    const cleaned = sanitize_string(buf.ptr);
+    try testing.expectEqual(@as(usize, 0), std.mem.len(cleaned));
+}
+
+test "trim_whitespace" {    const a = cstr("  hello world  ");
     defer testing.allocator.free(a);
     trim_whitespace(a);
     try testing.expectEqualStrings("hello world", std.mem.sliceTo(a, 0));
@@ -567,6 +589,17 @@ test "parse_tag_mask" {
     const num = cstr("4");
     defer testing.allocator.free(num);
     try testing.expectEqual(@as(u32, 0b1000), parse_tag_mask(num));
+
+    // Regression: atoi must saturate instead of casting a LONG_MAX strtol
+    // result into i32 (trap in safe builds, silent wrap in ReleaseFast).
+    // The oversized token is dropped; the valid one still applies.
+    const huge = cstr("5000000000|2");
+    defer testing.allocator.free(huge);
+    try testing.expectEqual(@as(u32, 0b10), parse_tag_mask(huge));
+    // bare oversized fallback saturates to the i32 max mask bits
+    const bare = cstr("5000000000");
+    defer testing.allocator.free(bare);
+    try testing.expectEqual(@as(u32, 0x7FFFFFFF), parse_tag_mask(bare));
 }
 
 test "parse_circle and overcircle" {
