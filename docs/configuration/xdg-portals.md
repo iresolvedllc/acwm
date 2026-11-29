@@ -1,117 +1,93 @@
 ---
 title: XDG Portals
-description: Set up screen sharing, clipboard, keyring, and file pickers using XDG portals.
+description: How acwm handles screenshots, screen sharing, files, and the keyring.
 ---
 
-## Portal Configuration
+acwm is in development and the session has no users yet. The supported
+portal backend is in-tree `acwm-portal`. `xdg-desktop-portal-gtk` and
+`xdg-desktop-portal-wlr` are not part of the session, and there is no
+compatibility window where they stay installed as a fallback.
 
-You can customize portal settings via the following paths:
+Apps and Flatpaks talk to the `xdg-desktop-portal` frontend
+(`org.freedesktop.portal.*`). That frontend calls an impl backend. acwm
+ships the impl. The frontend package stays. Secrets stay on
+[oo7](/docs/configuration/secrets).
 
-- **User Configuration (Priority):** `~/.config/xdg-desktop-portal/acwm-portals.conf`
-- **System Fallback:** `/usr/share/xdg-desktop-portal/acwm-portals.conf`
+What `acwm-portal` implements today is full-output screenshots. Screen
+sharing, the file chooser, settings, wallpaper, notifications, and the
+screenshot extras (region, window, color picker) are the rest of the
+portal work in the [roadmap](/ROADMAP).
+Until an interface lands, that feature is missing. Install neither gtk
+nor wlr to fill the gap.
 
-> **Warning:** If you previously added `dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=wlroots` to your config, remove it. ACWM now handles this automatically.
+The shipped `acwm-portals.conf` still names `gtk` and `wlr`. Those tokens
+are temporary. Each one is deleted in the commit that teaches
+`acwm-portal` the interface. Do not rely on them, and do not install the
+packages they point at.
+
+## Portal configuration
+
+- **User configuration (priority):** `~/.config/xdg-desktop-portal/acwm-portals.conf`
+- **System fallback:** `/usr/share/xdg-desktop-portal/acwm-portals.conf`
+
+acwm sets `WAYLAND_DISPLAY` and `XDG_CURRENT_DESKTOP` for the session
+itself. A `dbus-update-activation-environment` line in the compositor
+config is unnecessary.
 
 ## Screenshots
 
-acwm ships its own screenshot portal backend (`acwm-portal`), so screenshot
-requests from sandboxed and portal-using applications work out of the box —
-no extra packages needed. It captures the output under the pointer and hands
-the requesting app a `file://` URI to a PNG under
-`$XDG_RUNTIME_DIR/acwm-portal/`.
+`acwm-portal` answers `org.freedesktop.impl.portal.Screenshot`. It
+captures the output under the pointer and returns a `file://` URI to a
+PNG under `$XDG_RUNTIME_DIR/acwm-portal/`.
 
-To capture a specific output instead, set the override in the session
-environment before the portal starts:
+To capture a named output, set this before the portal starts:
 
 ```bash
 ACWM_PORTAL_OUTPUT=eDP-1
 ```
 
-Screenshots taken manually (keybind → command) can use the same backend or
-any standalone tool (`grim`, `satty`, …).
+A keybind can call the same backend or a standalone tool (`grim`,
+`satty`). Region capture, window capture, and a color picker are not
+implemented yet.
 
-## Screen Sharing
+## Screen sharing
 
-To enable screen sharing (OBS, Discord, WebRTC), you need `xdg-desktop-portal-wlr`.
+Screen sharing (OBS, Discord, WebRTC) is not implemented. It will be
+`acwm-portal` ScreenCast: monitor, window, cursor modes, and a source
+picker, using the capture protocols the compositor already exposes.
+PipeWire is the transport that backend will use.
 
-1. **Install Dependencies**
+`xdg-desktop-portal-wlr` is not the setup. Its chooser, its config file,
+and its known issues do not apply to this session.
 
-   `pipewire`, `pipewire-pulse`, `xdg-desktop-portal-wlr`, `rofi`
+## File chooser
 
-   > **Note:** `xdg-desktop-portal-wlr` has no picker of its own. When an application asks to share a screen, it launches an external one and tries `slurp`, `wmenu`, `wofi`, `rofi`, `bemenu`, `mew` and `fuzzel` in that order. If none of them is installed the picker never appears and sharing just fails, so install at least one of them (`rofi` is the common choice). This is not needed if you skip the picker as described below.
+Open and save dialogs are not implemented. They will be `acwm-portal`
+FileChooser. `xdg-desktop-portal-gtk` is not the file picker for acwm.
 
-2. **Optional: Add to autostart**
+## Settings, inhibit, wallpaper, notifications
 
-   In some situations the portal may not start automatically. You can add this to your autostart script to ensure it launches:
+These impl interfaces are not implemented yet. They land in `acwm-portal`
+together with the wallpaper daemon and `acwm-notify`. See the roadmap
+for the order.
 
-   ```bash
-   /usr/lib/xdg-desktop-portal-wlr &
-   ```
+## Clipboard
 
-3. **Restart your computer** to apply changes.
+Clipboard history is not shipped. `acwm-clip` will store it on the
+data-control protocols the compositor already exports. `cliphist` is not
+the session's clipboard manager.
 
-### Known Issues
+## Secrets
 
-- **Tencent Meeting asks for a screen but nothing happens:** `xdg-desktop-portal-wlr` opens its chooser during `SelectSources()` and only replies once you picked something, while Tencent Meeting calls `Start()` immediately and never waits for that reply. The portal frontend then rejects the start with `Sources not selected`, so the picker closes without sharing anything. Pick a fixed output and skip the chooser:
-
-  ```ini
-  # ~/.config/xdg-desktop-portal-wlr/config
-  [screencast]
-  output_name=eDP-1
-  chooser_type=none
-  ```
-
-  Replace `eDP-1` with your output name (see `acwm-msg get all-monitors`). The configuration is only read when the portal starts, so restart it afterwards (a re-login or reboot works too):
-
-  ```bash
-  systemctl --user restart xdg-desktop-portal-wlr
-  ```
-
-  This applies to every application: screen sharing always captures that output and never asks. Applications that do wait for the reply (OBS, Firefox, Chromium) also work with the default chooser, so only add this if you need it. Tencent Meeting additionally only gets the first share attempt per app start right, so restart it before sharing.
-
-- **Window screen sharing:** Some applications may have issues sharing individual windows. See [#184](https://github.com/iresolvedllc/acwm/pull/184) for workarounds.
-
-- **Screen recording lag:** If you experience stuttering during screen recording, see [xdg-desktop-portal-wlr#351](https://github.com/emersion/xdg-desktop-portal-wlr/issues/351).
-
-## Clipboard Manager
-
-Use `cliphist` to manage clipboard history.
-
-**Dependencies:** `wl-clipboard`, `cliphist`, `wl-clip-persist`
-
-**Autostart Config:**
-
-```bash
-# Keep clipboard content after app closes
-wl-clip-persist --clipboard regular --reconnect-tries 0 &
-
-# Watch clipboard and store history
-wl-paste --type text --watch cliphist store &
-```
-
-## GNOME Keyring / oo7
-
-For passwords and secrets (VS Code, browsers, Git credential helpers), use
-[oo7](/docs/configuration/secrets) — the modern Secret Service provider that
-replaces `gnome-keyring`. The oo7 daemon, its secret portal backend and
-login-time keyring unlock are fully wired by the acwm NixOS module.
-
-If you prefer `gnome-keyring`, install it and use the fallback entry shown
-below.
-
-**Configuration** (`~/.config/xdg-desktop-portal/acwm-portals.conf`):
+Passwords and tokens (browsers, Git, `libsecret`) go through
+[oo7](/docs/configuration/secrets). The NixOS module starts the daemon,
+the secret portal, and login unlock when `programs.acwm.oo7.enable` is
+set.
 
 ```ini
 [preferred]
-default=gtk
-org.freedesktop.impl.portal.ScreenCast=wlr
-org.freedesktop.impl.portal.Screenshot=acwm;wlr;
-org.freedesktop.impl.portal.Secret=oo7;gnome-keyring;
-org.freedesktop.impl.portal.Inhibit=none
+org.freedesktop.impl.portal.Secret=oo7
 ```
 
-## File Picker (File Selector)
-
-**Dependencies:** `xdg-desktop-portal`, `xdg-desktop-portal-gtk`
-
-Reboot your computer once to apply.
+The `gnome-keyring` token still present in the shipped conf is leftover.
+oo7 is the supported provider.

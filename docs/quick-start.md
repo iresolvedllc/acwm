@@ -66,10 +66,13 @@ To get a fully functional desktop experience, we recommend installing the follow
 | Desktop Shell | Noctalia, DankMaterialShell |
 | Wallpaper Setup | awww(swww), swaybg |
 | Notification Daemon | swaync, dunst, mako |
-| Desktop Portal | xdg-desktop-portal, xdg-desktop-portal-wlr, xdg-desktop-portal-gtk |
+| Desktop Portal | `xdg-desktop-portal` (frontend) and in-tree `acwm-portal`. gtk and wlr backends are not part of the session. |
 | Clipboard | wl-clipboard, wl-clip-persist, cliphist |
 | Gamma Control / Night Light | wlsunset, gammastep |
 | Miscellaneous | xfce-polkit, wlogout |
+
+Screen sharing and the file chooser are not available yet. Both land in
+`acwm-portal`. See [XDG portals](/docs/configuration/xdg-portals).
 
 ## Example Configuration
 
