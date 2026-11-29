@@ -92,6 +92,30 @@ fn watcherType(wc: *Watcher) c.uint {
     return @intCast(wc.type);
 }
 
+/// Sends a notification payload, completing short writes. Returns false
+/// only on a hard transport error (peer gone) or a busy-after-partial
+/// send (the line framing is already broken). A reader that is merely
+/// slow keeps its watcher: nothing was written, so no framing was lost.
+fn notifySend(fd: c_int, payload: Payload) bool {
+    var off: usize = 0;
+    while (off < payload.len) {
+        const n = send(fd, payload.ptr + off, payload.len - off, 0);
+        if (n > 0) {
+            off += @as(usize, @intCast(n));
+            continue;
+        }
+        if (n < 0) {
+            const err = __errno_location().*;
+            if (err == c.EINTR)
+                continue;
+            if (err == c.EAGAIN or err == c.EWOULDBLOCK)
+                return off == 0;
+        }
+        return false;
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // watch plumbing
 // ---------------------------------------------------------------------------
@@ -100,7 +124,7 @@ export fn ipc_notify_json_to_fd(fd: c_int, json: ?*c.struct_cJSON) callconv(.c) 
     const payload = printJSON(json) orelse return;
     defer free(@ptrCast(payload.ptr));
 
-    if (send(fd, payload.ptr, payload.len, 0) < 0) {
+    if (!notifySend(fd, payload)) {
         var pos = c.ipc_watch_clients.next;
         const head = listHead(&c.ipc_watch_clients);
         while (pos != head) : (pos = pos.*.next) {
@@ -182,7 +206,7 @@ export fn ipc_notify_client(cl: *c.Client) callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -208,7 +232,7 @@ export fn ipc_notify_tags(m: *c.Monitor) callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -232,7 +256,7 @@ export fn ipc_notify_all_tags() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -258,7 +282,7 @@ export fn ipc_notify_monitor(m: *c.Monitor) callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -298,7 +322,7 @@ export fn ipc_notify_last_surface_ws_name(m: *c.Monitor) callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -331,7 +355,7 @@ export fn ipc_notify_focusing_client() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -363,7 +387,7 @@ export fn ipc_notify_all_monitors() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -388,7 +412,7 @@ export fn ipc_notify_all_clients() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -413,7 +437,7 @@ export fn ipc_notify_keymode() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;
@@ -438,7 +462,7 @@ export fn ipc_notify_kb_layout() callconv(.c) void {
                 };
                 cJSON_Delete(json);
             }
-            if (send(wc.fd, payload.?.ptr, payload.?.len, 0) < 0)
+            if (!notifySend(wc.fd, payload.?))
                 ipc_remove_watch_client(wc);
         }
         pos = next;

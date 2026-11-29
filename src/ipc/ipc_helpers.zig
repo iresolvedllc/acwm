@@ -18,6 +18,8 @@ extern fn client_is_parked(cl: [*c]Client) callconv(.c) bool;
 extern fn client_group_head(cl: [*c]Client) callconv(.c) [*c]Client;
 extern fn send(fd: c_int, buf: ?*const anyopaque, len: usize, flags: c_int) callconv(.c) isize;
 extern fn strlen(s: [*c]const u8) callconv(.c) usize;
+extern fn __errno_location() callconv(.c) *c_int;
+extern fn sched_yield() callconv(.c) c_int;
 extern fn snprintf(buf: [*c]u8, len: usize, fmt: [*c]const u8, ...) callconv(.c) c_int;
 
 export var ipc_watch_clients: c.struct_wl_list = std.mem.zeroes(c.struct_wl_list);
@@ -112,7 +114,29 @@ export fn ipc_get_layout_str() callconv(.c) [*c]const u8 {
 
 export fn send_static_json(fd: c_int, json_str: [*c]const u8) callconv(.c) void {
     const len = strlen(json_str);
-    _ = send(fd, json_str, len, 0);
+    // Complete short writes: the client fd is non-blocking and a
+    // truncated error line would leave the CLI parsing garbage.
+    var off: usize = 0;
+    var spins: c_int = 0;
+    while (off < len) {
+        const n = send(fd, json_str + off, len - off, 0);
+        if (n > 0) {
+            off += @as(usize, @intCast(n));
+            spins = 0;
+            continue;
+        }
+        spins += 1;
+        if (n < 0) {
+            const err = __errno_location().*;
+            if (err == c.EINTR)
+                continue;
+            if ((err == c.EAGAIN or err == c.EWOULDBLOCK) and spins < 64) {
+                _ = sched_yield();
+                continue;
+            }
+        }
+        return;
+    }
 }
 
 export fn build_all_clients_array() callconv(.c) [*c]c.cJSON {

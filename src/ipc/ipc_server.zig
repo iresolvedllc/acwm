@@ -75,11 +75,14 @@ extern "c" fn bind(fd: c_int, addr: ?*const anyopaque, len: c_uint) c_int;
 extern "c" fn listen(fd: c_int, backlog: c_int) c_int;
 extern "c" fn unlink(path: [*:0]const u8) c_int;
 extern "c" fn close(fd: c_int) c_int;
+extern "c" fn fchmod(fd: c_int, mode: c_uint) c_int;
 extern "c" fn fcntl(fd: c_int, cmd: c_int, arg: c_int) c_int;
 extern "c" fn getpid() c_int;
 extern "c" fn getenv(name: [*:0]const u8) ?[*:0]u8;
 extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
 extern "c" fn unsetenv(name: [*:0]const u8) c_int;
+extern "c" fn __errno_location() *c_int;
+extern "c" fn sched_yield() c_int;
 
 const WlList = c.struct_wl_list;
 const Watcher = c.struct_ipc_watch_client;
@@ -93,6 +96,7 @@ const SockaddrUn = extern struct {
 var ipc_socket_fd: c_int = -1;
 var ipc_socket_path: [256]u8 = std.mem.zeroes([256]u8);
 var ipc_event_source: ?*c.struct_wl_event_source = null;
+var ipc_client_count: c_int = 0;
 
 fn containerOf(comptime T: type, comptime link_field: []const u8, link: [*c]WlList) *T {
     return @ptrFromInt(@intFromPtr(link) - @offsetOf(T, link_field));
@@ -130,9 +134,42 @@ fn isWatch(kind: c.uint, flag: anytype) bool {
     return (kind & @as(c.uint, @intCast(flag))) != 0;
 }
 
+// Resource caps: one-shot clients each hold an 8 KiB buffer and an event
+// source, and watchers are never reclaimed by the server (only on peer
+// hangup), so both are bounded against runaway registration.
+const IPC_MAX_CLIENTS: c_int = 32;
+const IPC_MAX_WATCHERS: c_int = 64;
+
 // ---------------------------------------------------------------------------
 // handle_command
 // ---------------------------------------------------------------------------
+
+/// Client fds are non-blocking: complete short writes instead of
+/// silently truncating a reply mid-line, and bound the busy retry so a
+/// wedged reader cannot spin the event loop forever.
+fn sendAllReply(fd: c_int, msg: [*:0]const u8, len: usize) void {
+    var off: usize = 0;
+    var spins: c_int = 0;
+    while (off < len) {
+        const n = send(fd, msg + off, len - off, 0);
+        if (n > 0) {
+            off += @as(usize, @intCast(n));
+            spins = 0;
+            continue;
+        }
+        spins += 1;
+        if (n < 0) {
+            const err = __errno_location().*;
+            if (err == c.EINTR)
+                continue;
+            if ((err == c.EAGAIN or err == c.EWOULDBLOCK) and spins < 64) {
+                _ = sched_yield();
+                continue;
+            }
+        }
+        return;
+    }
+}
 
 fn sendResponse(fd: c_int, resp: ?*c.struct_cJSON) void {
     const json = resp orelse return;
@@ -144,7 +181,7 @@ fn sendResponse(fd: c_int, resp: ?*c.struct_cJSON) void {
     const msg: [*:0]u8 = @ptrCast(raw_msg);
     defer free(@ptrCast(msg));
     _ = snprintf(msg, len + 2, "%s\n", raw);
-    _ = send(fd, msg, len + 1, 0);
+    sendAllReply(fd, msg, len + 1);
 }
 
 export fn handle_command(client_fd: c_int, cmd_raw: [*:0]const u8) callconv(.c) void {
@@ -541,7 +578,10 @@ export fn handle_watch_command(fd: c_int, cmd: [*:0]const u8, client: ?*ClientSt
         strncmp(cmd, "watch last_open_surface ", 24) == 0)
     {
         kind = c.IPC_WATCH_LAST_OPEN_SURFACE;
-        if (cmd[24] != 0) {
+        // Index the terminator with strlen instead of reading cmd[24]:
+        // for the no-argument form snprintf never wrote past the NUL, so
+        // that byte was uninitialized stack memory.
+        if (strlen(cmd) > 24) {
             arg = cmd + 24;
         } else {
             arg = null;
@@ -549,6 +589,11 @@ export fn handle_watch_command(fd: c_int, cmd: [*:0]const u8, client: ?*ClientSt
     }
 
     if (kind == c.IPC_WATCH_NONE)
+        return false;
+
+    // Bounded resource use: every watcher holds an fd and an event source
+    // that the server only reclaims on peer hangup, so cap the total.
+    if (c.wl_list_length(&c.ipc_watch_clients) >= IPC_MAX_WATCHERS)
         return false;
 
     const wc: *Watcher = @ptrCast(@alignCast(calloc(1, @sizeOf(Watcher)) orelse return false));
@@ -563,8 +608,16 @@ export fn handle_watch_command(fd: c_int, cmd: [*:0]const u8, client: ?*ClientSt
         wc.target.client.id = client_id;
     }
 
-    _ = c.wl_event_source_remove(client.?.source);
-    wc.source = c.wl_event_loop_add_fd(client.?.loop, fd, c.WL_EVENT_READABLE | c.WL_EVENT_HANGUP | c.WL_EVENT_ERROR, ipc_watch_data_handler, wc);
+    // The watch source replaces the one-shot client source; the one-shot
+    // state itself is released at the end of this function, after the
+    // initial state has been pushed over the socket.
+    if (client) |cs| {
+        _ = c.wl_event_source_remove(cs.source);
+        wc.source = c.wl_event_loop_add_fd(cs.loop, fd, c.WL_EVENT_READABLE | c.WL_EVENT_HANGUP | c.WL_EVENT_ERROR, ipc_watch_data_handler, wc);
+    } else {
+        free(@ptrCast(wc));
+        return false;
+    }
     listInsert(&c.ipc_watch_clients, &wc.link);
     if (kind == c.IPC_WATCH_DEVICE)
         c.ipc_device_watch_count += 1;
@@ -706,6 +759,7 @@ export fn ipc_handle_client_data(fd: c_int, mask: u32, data: ?*anyopaque) callco
 }
 
 fn cleanupClient(client: *ClientState) c_int {
+    ipc_client_count -= 1;
     _ = close(client.fd);
     _ = c.wl_event_source_remove(client.source);
     free(@ptrCast(client.buf));
@@ -719,6 +773,12 @@ export fn ipc_handle_connection(fd: c_int, mask: u32, data: ?*anyopaque) callcon
     const client_fd = accept(fd, null, null);
     if (client_fd < 0)
         return 0;
+
+    if (ipc_client_count >= IPC_MAX_CLIENTS) {
+        acwm_error_impl(true, WLR_ERROR, @src().file, @src().line, "IPC: too many concurrent clients, rejecting connection");
+        _ = close(client_fd);
+        return 0;
+    }
 
     var flags = fcntl(client_fd, c.F_GETFL, 0);
     if (flags == -1 or fcntl(client_fd, c.F_SETFL, flags | c.O_NONBLOCK) == -1) {
@@ -741,6 +801,7 @@ export fn ipc_handle_connection(fd: c_int, mask: u32, data: ?*anyopaque) callcon
     client.fd = client_fd;
     client.loop = loop;
     client.source = c.wl_event_loop_add_fd(loop, client_fd, c.WL_EVENT_READABLE | c.WL_EVENT_HANGUP | c.WL_EVENT_ERROR, ipc_handle_client_data, client);
+    ipc_client_count += 1;
     return 0;
 }
 
@@ -786,6 +847,11 @@ export fn ipc_init(loop: ?*c.struct_wl_event_loop) callconv(.c) void {
         _ = close(ipc_socket_fd);
         return;
     }
+    // The socket inode is created with 0777 & ~umask, so a permissive
+    // umask or runtime dir would expose the command interface to any
+    // local user. Restrict it to the owner regardless.
+    if (fchmod(ipc_socket_fd, 0o600) != 0)
+        acwm_error_impl(true, WLR_ERROR, @src().file, @src().line, "failed to restrict IPC socket permissions");
     _ = listen(ipc_socket_fd, 16);
 
     _ = setenv("ACWM_INSTANCE_SIGNATURE", @ptrCast(&ipc_socket_path), 1);
